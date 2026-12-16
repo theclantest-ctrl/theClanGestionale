@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Routing SQ Palco–Sala</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: strumento tecnico da regia, asciutto e preciso
+   IDEA: lo schermo I/O di un SQ — tab Local / SLink / I/O Port / USB, socket numerati
+   PICTURE: la catena DX168 → Regia Palco → Regia Sala, poi i due "display" generati
+   COLOUR and TYPE: grafite dello schermo, ciano per SLink, ambra per I/O Port, verde USB; Barlow / Barlow Condensed
+   LAYOUT: catena in alto, configurazione, editor, poi i due display affiancati */
+:root{color-scheme:light dark;--bg:light-dark(#eef0f2,#0f1113);--card:light-dark(#fff,#191c20);--ink:light-dark(#14171a,#e7eaee);--mute:light-dark(#5b636c,#98a1ab);--line:light-dark(#d5dade,#2b3036);
+--scr:#16191d;--scr2:#20252b;--sink:#e4e8ec;--slink:#29b6d9;--io:#f0a630;--loc:#9aa5b1;--usb:#7fd36b;--ok:#3fbf7f;--err:#ff5a52;--warn:#f0a630}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4.4vw,44px)}h2{font-size:26px;margin-bottom:12px}h3{font-size:20px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,14px);max-width:1320px;margin:0 auto}
+.lead{color:var(--mute);margin:8px 0 0;max-width:68ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));margin-top:16px}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:12px;margin:0;display:grid;gap:10px}
+legend{font:600 18px "Barlow Condensed";padding:0 6px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+label.c{display:flex;gap:10px;align-items:center;font-size:15px}
+select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 9px;min-height:44px;width:100%}
+input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--slink)}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--slink);outline-offset:1px}
+button{font:600 15px Barlow,sans-serif;min-height:44px;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--slink);border-color:var(--slink);color:#06222b}
+button.x{min-height:40px;width:40px;padding:0;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chain{display:flex;align-items:stretch;flex-wrap:wrap;margin-top:18px}
+.node{background:var(--scr);color:var(--sink);border-radius:10px;padding:14px 16px;min-width:150px;flex:1 1 150px;box-shadow:inset 0 -3px 0 #0006}
+.node b{display:block;font:700 22px "Barlow Condensed",sans-serif}
+.node small{color:#a9b3bd;font-size:13px;display:block}
+.node.desk{border-top:4px solid var(--ok)}.node.dx{border-top:4px solid var(--loc)}
+.wire{flex:0 1 120px;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:6px;font-size:13px;color:var(--mute);text-align:center;position:relative}
+.wire::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:3px solid var(--slink)}
+.wire span{background:var(--bg);position:relative;padding:0 6px;line-height:1.3}
+@media(max-width:720px){.chain{flex-direction:column}.wire{flex:none;min-height:62px}.wire::before{left:50%;right:auto;top:0;bottom:0;border-top:0;border-left:3px solid var(--slink)}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:600;text-align:left;color:var(--mute);font-size:13px;padding:6px;border-bottom:1px solid var(--line)}
+td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.ed td input,.ed td select{min-height:40px;padding:6px}
+.ed .n{width:64px}.ed .s{width:76px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill{display:inline-block;font:600 13px "Barlow Condensed";padding:2px 8px;border-radius:4px;white-space:nowrap;color:#0b0d10}
+.p-Local{background:var(--loc)}.p-SLink{background:var(--slink)}.p-IO{background:var(--io)}.p-USB{background:var(--usb)}
+.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.note{color:#9aa5b1;font-size:13px}
+tr.sp td{color:#8d97a2}
+.issues{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.issues li{padding:8px 12px;border-radius:6px;border-left:4px solid var(--warn);background:var(--card);font-size:15px}
+.issues li.e{border-color:var(--err)}.issues li.ok{border-color:var(--ok)}
+.foot{font-size:13px;color:var(--mute)}
+.top{padding-bottom:12px}.tabs.main{margin:14px 0 0}
+/* display SQ: colori presi dalle foto del mixer */
+.sq{--frame:#1c1f22;--top:#1d6f97;--top2:#145a7e;--bg:#1c6e94;--cell:#6aa2bf;--line:#244a5e;--hit:#eef2f4;--lbl:#aeb9cf;--cream:#f2efe1;--cyan:#33cfee;--used:#4b5055;--free:#dde3e8;--na:#0e1215;
+  background:var(--frame);border:12px solid #2a2d31;border-radius:14px;overflow:hidden;font:13px/1.2 Arial,Helvetica,sans-serif;color:#fff;box-shadow:0 14px 36px #0005}
+.sq-top{display:grid;grid-template-columns:110px 150px minmax(0,1fr) minmax(0,1fr) 96px;align-items:stretch;background:linear-gradient(var(--top),var(--top2));border-bottom:2px solid #0b3c56;min-height:44px}
+.sq-chip{background:linear-gradient(135deg,#a6e05a 0 70%,transparent 70%);color:#173a06;padding:3px 8px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.sq-chip small{font-size:11px}.sq-chip b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80px}
+.sq-title{align-self:center;margin:0 8px;background:var(--cream);color:#333;padding:5px 10px;font-size:13px;border-radius:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sq-scene{display:flex;flex-direction:column;justify-content:center;padding:0 8px;overflow:hidden}.sq-scene small{font-size:11px;color:#d8eef8}.sq-scene b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sq-main{background:linear-gradient(225deg,#f0e54a 0 75%,transparent 75%);color:#3c3700;text-align:right;padding:3px 8px;display:flex;flex-direction:column;justify-content:center;font-size:11px}
+.sq-body{display:grid;grid-template-columns:52px 52px minmax(0,1fr);background:var(--bg);min-height:500px}
+.sq-l1,.sq-l2{display:flex;flex-direction:column;gap:4px;padding:6px 3px;background:#18678c}
+.sq-grp,.sq-sub{flex:1;min-height:70px;border:1px solid #0d4664;border-radius:6px;background:linear-gradient(90deg,#2f93bd,#2681aa);color:#fff;font:bold 14px Arial,sans-serif;padding:0;display:flex;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.sq-grp span,.sq-sub span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+.sq-sub{font-size:12px;flex-direction:row}.sq-grp.on,.sq-sub.on{background:var(--cream);color:#2a2a2a;border-color:#fff}
+.vd{display:flex;flex-direction:column;gap:3px}.vd b{width:4px;height:9px;border:1px solid #cfe;border-radius:1px}.vd b.on{background:#333;border-color:#333}
+.sq-c{min-width:0;display:flex;flex-direction:column}
+.sq-tabs{display:flex;align-items:stretch;margin:6px 6px 0;border:1px solid #9cc8dd;border-radius:6px;overflow:hidden;background:linear-gradient(#2276a0,#185f84);overflow-x:auto}
+.sq-cap{writing-mode:vertical-rl;transform:rotate(180deg);font-size:9px;line-height:1.05;text-align:center;padding:2px;border-right:1px solid #9cc8dd;color:#e8f6fc}
+.sq-tab{flex:1 0 auto;min-width:76px;min-height:52px;background:none;border:0;border-radius:0;color:#fff;font:bold 17px Arial,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 8px;cursor:pointer}
+.sq-tab em{font:italic 11px Arial,sans-serif;color:var(--cyan)}.sq-tab em.me{color:#e6f2f8;font-style:normal}
+.sq-tab.on{background:var(--cream);color:#333}.sq-tab.on em{color:#1b9bc0}
+.pd{display:flex;gap:4px}.pd b{width:12px;height:4px;border:1px solid #cfe;border-radius:1px}.pd b.on{background:#fff}.sq-tab.on .pd b{border-color:#555}.sq-tab.on .pd b.on{background:#333}
+.sq-mx{overflow:auto;max-height:560px;margin:6px;flex:1;background:var(--bg)}
+.sq-mx table{border-collapse:separate;border-spacing:0;width:auto;font-size:12px}
+.sq-mx th,.sq-mx td{padding:0;border:0}
+.sq-mx thead th{position:sticky;top:0;z-index:2;height:34px;min-width:32px;font:bold 12px Arial,sans-serif;text-align:center;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.sq-mx thead th.us{background:var(--used);color:#fff}.sq-mx thead th.fr{background:var(--free);color:#fff;text-shadow:0 0 2px #6a7a86}.sq-mx thead th.na{background:var(--na);color:#9aa}
+.sq-mx th.rl{position:sticky;left:0;z-index:1;background:var(--lbl);color:#fff;text-shadow:0 0 2px #56607a;font:bold 12px Arial,sans-serif;min-width:104px;max-width:104px;height:32px;padding:0 6px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:2px solid var(--bg);border-right:2px solid var(--bg);border-radius:3px;cursor:pointer}
+.sq-mx th.rl.dim{opacity:.85}
+.sq-mx thead th.corner{z-index:3;background:var(--bg);text-shadow:none}
+.patch{display:inline-block;background:var(--cream);color:#333;border-radius:4px;padding:5px 12px;font:13px Arial,sans-serif}
+.sq-mx td{width:32px;min-width:32px;height:32px;background:var(--cell);border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center;font:bold 14px Arial,sans-serif;color:#444}
+.sq-mx td.na{background:#3e6f87}
+.sq-mx td.on{background:var(--hit);cursor:pointer}.sq-mx td.sel{outline:3px solid #f0e54a;outline-offset:-3px}
+.sq-st{margin-top:8px;padding:10px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:15px;min-height:44px}
+.setup{margin-top:14px}.setup .card h3{font-size:18px;margin-bottom:6px}.setup .card p{margin:4px 0}.setup .wide{grid-column:1/-1}
+.bus{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:5px;margin:4px 0}
+.bus div{background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:5px 7px;font-size:13px;line-height:1.25;border-left:4px solid var(--line)}
+.bus b{display:block}.bus .u{border-left-color:var(--ok)}.bus .g{border-left-color:#7a5cff}.bus .s{border-left-color:var(--io)}
+.k{color:var(--mute)}.note{color:var(--mute);font-size:13px}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:700px){.sq{border-width:5px}.sq-top{grid-template-columns:90px minmax(0,1fr) minmax(0,1fr)}.sq-scene:nth-of-type(4),.sq-main{display:none}.sq-body{grid-template-columns:40px 44px minmax(0,1fr)}.sq-tab{min-width:64px;font-size:14px}}
+tr.blank td{opacity:.5}tr.over td{box-shadow:inset 0 3px 0 var(--slink)}tr.dragging{opacity:.35}
+.h{cursor:grab;user-select:none;font-size:20px;color:var(--mute);width:34px;text-align:center;touch-action:none}
+.mv{display:flex;gap:2px}.mv button{min-height:40px;width:34px;padding:0;color:var(--mute)}
+.evbar{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));align-items:end;margin-top:18px}
+.evbar .row{gap:6px}
+textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.ed .n,.ed .s{width:100%}}
+.help{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 14px}
+.help summary{cursor:pointer;font-weight:600}
+.help dl{display:grid;grid-template-columns:minmax(140px,220px) 1fr;gap:6px 14px;margin:12px 0 0;font-size:14px}.help dt{font-weight:600}.help dd{margin:0;color:var(--mute)}
+@media(max-width:640px){.help dl{grid-template-columns:1fr}.help dd{margin-bottom:6px}}
+.tbsvg{max-width:760px;display:block;margin:10px 0}
+.tbsvg .t,.tbsvg .ts,.tbsvg .th{font-family:Barlow,system-ui,sans-serif;fill:var(--ink)}.tbsvg .t,.tbsvg .th{font-size:14px}.tbsvg .th{font-weight:600}.tbsvg .ts{font-size:12px;fill:var(--mute)}
+.tbsvg .arr{stroke:var(--mute);stroke-width:1.5;fill:none}
+.tbsvg{--b:var(--mute);--s:var(--mute)}
+.tbsvg .c-teal>rect,.tbsvg rect.c-teal{fill:light-dark(#E1F5EE,#085041);stroke:light-dark(#0F6E56,#5DCAA5)}.tbsvg .c-teal>.th{fill:light-dark(#085041,#E1F5EE)}.tbsvg .c-teal>.ts{fill:light-dark(#0F6E56,#9FE1CB)}
+.tbsvg .c-purple>rect{fill:light-dark(#EEEDFE,#3C3489);stroke:light-dark(#534AB7,#AFA9EC)}.tbsvg .c-purple>.th{fill:light-dark(#3C3489,#EEEDFE)}.tbsvg .c-purple>.ts{fill:light-dark(#534AB7,#CECBF6)}
+.tbsvg .c-coral>rect,.tbsvg rect.c-coral{fill:light-dark(#FAECE7,#712B13);stroke:light-dark(#993C1D,#F0997B)}.tbsvg .c-coral>.th{fill:light-dark(#712B13,#FAECE7)}.tbsvg .c-coral>.ts{fill:light-dark(#993C1D,#F5C4B3)}
+.tbsvg .c-gray>rect{fill:light-dark(#F1EFE8,#2C2C2A);stroke:light-dark(#888780,#888780)}.tbsvg .c-gray>.th{fill:light-dark(#444441,#D3D1C7)}.tbsvg .c-gray>.ts{fill:light-dark(#5F5E5A,#B4B2A9)}
+.hint{font-size:13px;color:var(--mute);margin:-4px 0 10px 26px;line-height:1.4}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script><script>
+/* Adattatore di «Routing SQ Palco–Sala» al gestionale.
+   L'app nasce dentro Claude e salva i suoi eventi con window.claude.use('db'): un elenco di eventi suoi, slegato
+   dagli eventi del gestionale. Qui il routing è un progetto del Foglio, di tipo «routing» (routing.gs): si apre
+   dall'evento, si salva con api_pjSave e si rilegge con api_pjLoad, quindi ha le dieci versioni, il conflitto e i
+   permessi delle piante. Entra con un permesso breve nell'indirizzo (#h=...&p=...) che scambia con una sessione
+   di 12 ore tenuta solo in questa scheda, come fa l'editor della pianta.
+   Il documento ha la forma {meta: {nome, location, data}, rt: <lo stato dell'app>}. */
+(function () {
+  'use strict';
+  var GS_EXEC_URL = 'https://script.google.com/macros/s/AKfycbydZm0SaEYOAGlpVcqPoyDFcY5z-Rcq9r6hlMPrbcp1QwGif_iUqZcHwdT3BQ2kXywVeQ/exec';
+  var TIMEOUT_MS = 90000;
+  var AUTOSAVE_MS = 9000;          // dopo l'ultimo tocco: salva da solo, come fa l'editor della pianta
+  var Q = {};                      // sessione, id del routing, revisione, se c'è roba da salvare
+
+  function ssGet(k) { try { return window.sessionStorage.getItem(k); } catch (e) { return null; } }
+  function ssSet(k, v) { try { window.sessionStorage.setItem(k, v); } catch (e) { /* niente */ } }
+  function coded(msg, code) { var e = new Error(msg); e.code = code; return e; }
+
+  function call(fn, args) {
+    if (!GS_EXEC_URL || /^INCOLLA/.test(GS_EXEC_URL)) {
+      return Promise.reject(coded('Questa pagina non conosce ancora l\'indirizzo dello script Google.', 'noexec'));
+    }
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, TIMEOUT_MS) : 0;
+    return fetch(GS_EXEC_URL, {
+      method: 'POST', redirect: 'follow', credentials: 'omit', cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, args: args }), signal: ctl ? ctl.signal : undefined,
+    }).then(function (r) { return r.text(); }, function (e) {
+      clearTimeout(timer);
+      throw coded(e && e.name === 'AbortError' ? 'Il server non risponde. Riprova tra qualche secondo.'
+        : 'Nessuna connessione. Controlla internet e riprova.', 'network');
+    }).then(function (txt) {
+      clearTimeout(timer);
+      var j = null;
+      try { j = JSON.parse(txt); } catch (e) { j = null; }
+      if (!j || typeof j !== 'object') throw coded('Risposta inattesa dal server.', 'badreply');
+      if (!j.ok) {
+        var msg = String(j.e || 'Errore').replace(/^(Error|Exception): /, '');
+        var code = /^CONFLITTO/.test(msg) ? 'conflict'
+          : /sessione è scaduta|Accesso non valido|collegamento è scaduto/.test(msg) ? 'session' : 'server';
+        throw coded(msg.replace(/^CONFLITTO: ?/, ''), code);
+      }
+      return j.v === undefined ? null : j.v;
+    });
+  }
+
+  /* ---------- sessione ---------- */
+  function setSess(r) {
+    Q.sess = { s: String(r.s), nome: String(r.nome || ''), ruolo: String(r.ruolo || ''), scade: Number(r.scade) };
+    ssSet('rt.sess', JSON.stringify(Q.sess));
+  }
+  function readSess() {
+    var raw = ssGet('rt.sess');
+    if (!raw) return null;
+    try { var s = JSON.parse(raw); return s && s.s && Number(s.scade) > Date.now() ? s : null; } catch (e) { return null; }
+  }
+  var hash = String(location.hash || '');
+  var mh = /[#&]h=([A-Za-z0-9_.\-]+)/.exec(hash), mp = /[#&]p=([A-Za-z0-9_\-]+)/.exec(hash);
+  if (mp) ssSet('rt.p', mp[1]);
+  Q.id = mp ? mp[1] : ssGet('rt.p') || '';
+  // un routing aperto dal gestionale viene dal Foglio: quello che è rimasto nel browser non deve coprirlo
+  if (Q.id) { try { window.localStorage.removeItem('sqRouting2'); } catch (e) { /* niente */ } }
+  if (mh) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* niente */ } }
+  Q.sess = readSess();
+  Q.h = mh ? mh[1] : '';
+
+  function auth() { return { s: Q.sess ? Q.sess.s : '' }; }
+  function entra() {
+    if (Q.sess) return Promise.resolve(Q.sess);
+    if (!Q.h) return Promise.reject(coded('Apri il routing dal gestionale: questo collegamento è scaduto.', 'session'));
+    return call('api_pjOpen', [Q.h]).then(function (r) { setSess(r); return Q.sess; });
+  }
+
+  /* ---------- la barra in cima ---------- */
+  function $(id) { return document.getElementById(id); }
+  function msg(t, kind) {
+    var e = $('evMsg');
+    if (!e) return;
+    e.textContent = t || '';
+    e.className = 'foot' + (kind ? ' ' + kind : '');
+  }
+  function nomeOra() { var e = $('evName'); return e ? String(e.value || '').trim() : ''; }
+
+  function docOut() {
+    var meta = (window.RT_META && typeof window.RT_META === 'object') ? window.RT_META : {};
+    return JSON.stringify({
+      meta: { nome: nomeOra() || String(meta.nome || 'Routing'), location: String(meta.location || ''),
+        data: String(meta.data || ''), note: '' },
+      rt: window.RT_STATE ? window.RT_STATE() : null,
+    });
+  }
+
+  var tSave = 0, salvando = false, daSalvare = false;
+  window.RT_TOUCH = function () {
+    if (!Q.id || !Q.sess) return;
+    daSalvare = true;
+    clearTimeout(tSave);
+    tSave = setTimeout(function () { salva(false); }, AUTOSAVE_MS);
+    msg('Da salvare…');
+  };
+  function salva(aMano) {
+    if (!Q.id) { msg('Questo routing non è legato al gestionale: usa «Scarica file».', 'warn'); return Promise.resolve(); }
+    if (salvando) { daSalvare = true; return Promise.resolve(); }
+    if (!daSalvare && !aMano) return Promise.resolve();
+    clearTimeout(tSave);
+    salvando = true; daSalvare = false;
+    msg('Salvo…');
+    return entra().then(function () {
+      return call('api_pjSave', [auth(), Q.id, Q.rev, docOut(), 'rt', null]);
+    }).then(function (r) {
+      Q.rev = r && r.rev ? r.rev : Q.rev;
+      salvando = false;
+      msg('Salvato alle ' + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) + '.', 'ok');
+      if (daSalvare) RT_TOUCH();
+    }, function (e) {
+      salvando = false; daSalvare = true;
+      if (e && e.code === 'conflict') msg('Non salvato: ' + e.message + ' Riapri il routing dal gestionale.', 'err');
+      else msg('Non salvato: ' + (e && e.message ? e.message : 'riprova') + '.', 'err');
+    });
+  }
+  window.RT_SAVE = salva;
+
+  function apri() {
+    msg('Apro…');
+    return entra().then(function () {
+      return call('api_pjLoad', [auth(), Q.id]);
+    }).then(function (d) {
+      if (!d || !d.exists) { msg('Questo routing non c\'è più nel gestionale.', 'err'); return; }
+      Q.rev = Number(d.rev) || 0;
+      var doc = null;
+      try { doc = JSON.parse(d.json); } catch (e) { doc = null; }
+      var meta = (doc && doc.meta && typeof doc.meta === 'object') ? doc.meta : {};
+      window.RT_META = { nome: String(meta.nome || ''), location: String(meta.location || ''), data: String(meta.data || '') };
+      if ($('evName')) $('evName').value = String(meta.nome || '');
+      var titolo = String(meta.nome || 'Routing') + (meta.data ? ' · ' + meta.data : '');
+      try { document.title = titolo; } catch (e) { /* niente */ }
+      if ($('rtEv')) {
+        var g = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(meta.data || ''));
+        $('rtEv').textContent = (meta.location ? meta.location + ' · ' : '') + (g ? g[3] + '/' + g[2] + '/' + g[1] : String(meta.data || ''));
+      }
+      if (doc && doc.rt && window.RT_LOAD) {
+        try { window.RT_LOAD(doc.rt); } catch (e) { msg('Il routing salvato non è leggibile: parto dall\'esempio.', 'warn'); return; }
+      }
+      daSalvare = false;
+      msg(d.rev > 1 ? 'Aperto dal gestionale.' : 'Routing nuovo: comincia da qui.', 'ok');
+      /* 5.16 — un routing appena fatto parte dalla channel list della pianta dell'evento, se c'è: è il senso
+         dell'«unirle». Da lì in poi comanda quello che scrivi qui, e il tasto serve per riprendersela. */
+      if (d.rev <= 1 && typeof window.RT_CH_PLAN === 'function') setTimeout(function () { window.RT_CH_PLAN(true); }, 300);
+    }, function (e) {
+      msg(e && e.message ? e.message : 'Non riesco ad aprirlo.', 'err');
+    });
+  }
+
+  /* ---------- scarica e apri un file, senza window.claude ---------- */
+  window.RT_DL = function (nome, testo) {
+    try {
+      var b = new Blob([testo], { type: 'application/json' });
+      var u = URL.createObjectURL(b), a = document.createElement('a');
+      a.href = u; a.download = nome; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 1000);
+      return true;
+    } catch (e) { return false; }
+  };
+
+  /* ---------- 5.16: la channel list esce dalla pianta ----------
+     Paolo, 14 dicembre: «l'integrazione totale nella channel list fatta bene anche lei dell'artefatto Routing SQ,
+     unendole». La pianta dell'evento sa già chi canta, chi suona, con che microfono e in che ingresso finisce:
+     il server la tiene insieme all'elenco del materiale, qui la si porta dentro al routing.
+     Quello che c'è già si aggiorna (nome e ingresso), quello che manca si aggiunge, e i canali che la pianta non
+     ha restano dove sono: non butto via niente di quello che hai scritto qui. */
+  window.RT_CH_PLAN = function (dasolo) {
+    if (!Q.id) { msg('Questo routing non è legato a un evento: la channel list della pianta non la trovo.', 'warn'); return; }
+    if (!dasolo) msg('Cerco la channel list della pianta…');
+    call('api_rtPlanCh', [auth(), Q.id]).then(function (r) {
+      if (!r || !r.ok) {
+        if (dasolo) return;                      // all'apertura di un routing nuovo: se non c'è, non dico niente
+        var m = r && r.motivo === 'senza evento' ? 'Questo routing non è legato a un evento.'
+          : r && r.motivo === 'senza pianta' ? 'Questo evento non ha ancora una pianta.'
+            : 'La pianta' + (r && r.pianta ? ' «' + r.pianta + '»' : '') + ' non ha ancora una channel list: aprila, salvala e riprova.';
+        msg(m, 'warn');
+        return;
+      }
+      var L = (r.canali || []).filter(function (x) { return x && x.n; });
+      if (!L.length) { msg('La pianta non ha canali da portare.', 'warn'); return; }
+      var agg = 0, nuovi = 0, restano = 0, senzaPosto = 0;
+      if (typeof window.RT_APPLY !== 'function') { msg('Questa pagina non sa cambiare il routing.', 'warn'); return; }
+      window.RT_APPLY(function (S) {
+        var by = {};
+        (S.ch || []).forEach(function (c) { by[c.n] = c; });
+        L.forEach(function (x) {
+          var dev = x.dev === 'dx2' ? 'dx2' : (x.dev || '');
+          var c = by[x.n];
+          if (c) {
+            if (String(c.name || '') !== String(x.nome || '') || (dev && c.dev !== dev)) agg++;
+            c.name = String(x.nome || c.name || '');
+            if (dev) { c.dev = dev; if (x.s) c.s = x.s; }
+          } else {
+            S.ch.push({ n: x.n, name: String(x.nome || ''), dev: dev || 'locP', s: x.s || 0, palco: true, sala: true });
+            nuovi++;
+          }
+          if (!dev) senzaPosto++;
+        });
+        var max = Math.max.apply(null, L.map(function (x) { return x.n; }));
+        restano = (S.ch || []).filter(function (c) { return c.n > max; }).length;
+        S.ch.sort(function (a, b) { return (a.n || 0) - (b.n || 0); });
+      });
+      var t = (dasolo ? 'Comincio dalla channel list della pianta «' : 'Channel list dalla pianta «') + (r.pianta || 'pianta') + '»: ' + L.length + (L.length === 1 ? ' canale' : ' canali')
+        + (nuovi ? ', ' + nuovi + (nuovi === 1 ? ' nuovo' : ' nuovi') : '')
+        + (agg ? ', ' + agg + (agg === 1 ? ' aggiornato' : ' aggiornati') : '')
+        + (restano ? '. Ne restano ' + restano + ' che la pianta non ha: controllali' : '')
+        + (senzaPosto ? '. Per ' + senzaPosto + ' la pianta non dice in che ingresso vanno: scegli tu' : '') + '.';
+      msg(t, 'ok');
+    }).catch(function (e) {
+      msg('Non riesco a leggere la channel list della pianta' + (e && e.message ? ' (' + e.message + ')' : '') + '.', 'warn');
+    });
+  };
+
+  /* ---------- avvio ---------- */
+  function via() {
+    if (!Q.id) {
+      msg('Routing aperto da solo: quello che fai resta su questo apparecchio. Per salvarlo nel gestionale, aprilo da un evento.', 'warn');
+      return;
+    }
+    apri();
+    // prima di chiudere la scheda: se c'è ancora qualcosa da salvare, lo dico
+    window.addEventListener('beforeunload', function (e) {
+      if (daSalvare) { e.preventDefault(); e.returnValue = ''; }
+    });
+    document.addEventListener('visibilitychange', function () { if (document.hidden && daSalvare) salva(false); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', via);
+  else via();
+})();
+</script>
+</head>
+<body>
+<section class="band top">
+  <div class="row" style="justify-content:space-between;align-items:baseline">
+    <h1>Routing SQ · Palco ↔ Sala</h1>
+    <span class="foot" id="sum"></span>
+  </div>
+  <div class="card evbar" id="evbar">
+    <label class="f">Nome del routing<input id="evName" placeholder="es. Routing · Concerto in piazza"></label>
+    <div class="row"><button class="pri" id="evSave">Salva adesso</button><button id="chPlan" title="Porta qui la channel list della pianta di questo evento">⤵️ Channel list dalla pianta</button><button id="evDl">Scarica file</button><label class="c" style="gap:6px"><button id="evUpBtn" type="button">Apri file</button><input type="file" id="evUp" accept=".json,application/json" hidden></label></div>
+    <div class="row" style="flex-direction:column;align-items:flex-start;gap:2px"><span class="foot" id="rtEv"></span><span class="foot" id="evMsg"></span></div>
+  </div>
+  <ul class="issues" id="issues"></ul>
+  <div class="tabs main" role="tablist">
+    <button role="tab" id="t-sqP" aria-selected="true">Display Palco</button>
+    <button role="tab" id="t-sqS" aria-selected="false">Display Sala</button>
+    <button role="tab" id="t-in" aria-selected="false">Ingressi</button>
+    <button role="tab" id="t-out" aria-selected="false">Uscite</button>
+    <button role="tab" id="t-cfg" aria-selected="false">Impostazioni</button>
+    <button role="tab" id="t-io" aria-selected="false">Testo / JSON</button>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div id="p-sqP"><div class="sq" id="scrP"></div><div class="sq-st" id="st-palco"></div><div class="setup" id="setP"></div></div>
+  <div id="p-sqS" hidden><div class="sq" id="scrS"></div><div class="sq-st" id="st-sala"></div><div class="setup" id="setS"></div></div>
+
+  <div class="card" id="p-in" hidden>
+    <div class="scroll"><table class="ed stack" id="tIn"><thead><tr><th></th><th>Ch</th><th>Nome</th><th>Ingresso fisico</th><th>Socket</th><th>Stereo</th><th>Palco</th><th>Sala</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="row" style="margin-top:12px"><button class="pri" id="addIn">+ Canale</button><button id="seqIn">Numera socket in sequenza</button><button id="reset">Ricarica esempio</button></div>
+    <p class="foot">Le righe senza nome restano vuote e non vengono patchate. Trascina ⠿ (o ▲▼) per cambiare l'ordine. <b>Stereo</b>: il canale usa due canali (dispari/pari) e due socket consecutivi, sul display appare come una riga con L R. USB = canale USB-B 1–32; Stereo In = ST1L…ST3R.</p>
+  </div>
+  <div class="card" id="p-out" hidden>
+    <div class="scroll"><table class="ed stack" id="tOut"><thead><tr><th></th><th>Nome</th><th>Dal banco</th><th>Mix (nome SQ)</th><th>Uscita fisica</th><th>Socket</th><th>Socket link</th><th></th></tr></thead><tbody></tbody></table></div>
+    <datalist id="mixes"></datalist>
+    <div class="row" style="margin-top:12px"><button class="pri" id="addOut">+ Uscita</button></div>
+    <p class="foot">Mix con i nomi del display: MainLR L/R, Aux1…Aux12 (Aux1 L/R se stereo), Grp1…, Mtx1 L…Mtx3 R. Se l'uscita è sull'altro banco il mix passa sul link: scegli tu il "Socket link" (come fai sul mixer, es. 1–6, 15–16) oppure lascia "auto": prende lo stesso numero dell'uscita (DX1 out 4 → SLink 4, DX2 out 1 → SLink 17, Local 9 → SLink 9); se è già occupato passa dal 97. Righe senza nome = vuote.</p>
+  </div>
+  <div class="card" id="p-cfg" hidden>
+    <div class="chain" id="chain"></div>
+    <div class="grid" style="margin-top:16px">
+      <label class="f">Regia Palco (monitor)<select id="mP"><option>SQ-5</option><option>SQ-6</option><option>SQ-7</option></select></label>
+      <label class="f">Regia Sala (FOH)<select id="mS"><option>SQ-5</option><option>SQ-6</option><option>SQ-7</option></select></label>
+      <label class="f">Numero DX168 (in cascade)<select id="dxC"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></label>
+      <label class="f">DX168 collegate al banco<select id="dxD"><option value="palco">Regia Palco</option><option value="sala">Regia Sala</option></select></label>
+      <label class="f">…sulla porta<select id="dxP"><option>SLink</option><option>I/O Port</option></select></label>
+      <label class="f">Collegamento tra banchi<select id="lT"><option value="slink">SLink / gigaACE (Cat5e)</option><option value="dante">Dante (schede I/O Port)</option></select></label>
+      <label class="f">Porta link su Regia Palco<select id="lP"><option>SLink</option><option>I/O Port</option></select></label>
+      <label class="f">Porta link su Regia Sala<select id="lS"><option>SLink</option><option>I/O Port</option></select></label>
+      <label class="f">Master clock (Audio Sync)<select id="sy"><option value="auto">Automatico: banco con le DX168</option><option value="palco">Regia Palco</option><option value="sala">Regia Sala</option></select></label>
+    </div>
+    <details class="help" id="tbHelp"><summary>Come funziona il talkback — percorso del segnale e significati</summary>
+<p style="margin:10px 0 0">Pensalo come due banchi analogici collegati da un multicore. Il disegno segue il talkback della <select id="tbHelpSrc" style="width:auto"><option value="sala">Regia Sala</option><option value="palco">Regia Palco</option></select> verso l'altro banco, con i valori dell'evento aperto.</p>
+<div id="tbHelpSvg"></div>
+<dl>
+<dt>Presa Talk</dt><dd>La presa XLR del microfono talkback sul banco. Come la presa "talkback mic" sul retro di un banco analogico.</dd>
+<dt>Tasto Talk</dt><dd>L'interruttore: il segnale passa solo mentre lo tieni premuto (o se lo blocchi acceso).</dd>
+<dt>Talkback assegnato a</dt><dd>I mix dello stesso banco dove finisce il talk quando premi. Come i pulsanti "talk to aux 1, 2…" di un analogico: es. Aux1–8 = parli nei monitor dei musicisti.</dd>
+<dt>Monitor Out › Talkback</dt><dd>Un'uscita interna che contiene solo il talk. È come la presa "talkback out" sul retro dell'analogico: la "colleghi" a un socket per mandarla altrove.</dd>
+<dt>Socket link (es. SLink 50)</dt><dd>Il numero della coppia del multicore digitale tra le due regie. Il cavo SLink ha 128 coppie per ogni verso: la 50 da sala a palco e la 50 da palco a sala sono due coppie diverse e non si disturbano.</dd>
+<dt>A · Ext In a PAFL</dt><dd>Sul banco che riceve, la coppia 50 entra nel bus d'ascolto (PAFL): la senti in cuffia e dove esce il PAFL/Listen (es. il monitor del fonico). Non va nei mix dei musicisti. Come l'ingresso "2-track/ext to phones" di un analogico. Non costa canali né uscite.</dd>
+<dt>B · Tie line su un'uscita</dt><dd>Un cavo di patchbay virtuale: la coppia 50 va dritta su un'uscita XLR (es. una cassetta talk). Non passa da fader: costa un'uscita fisica.</dd>
+<dt>C · Entra sul canale</dt><dd>La coppia 50 entra in un canale libero: hai gain, mute, EQ e mandate Aux. È il modo più comodo per farlo sentire ai musicisti, scegliendo il livello per ogni Aux. Costa un canale dei 48.</dd>
+<dt>D · Mix Ext In</dt><dd>La coppia 50 si somma direttamente dentro un mix (es. un Aux), come un "aux return". Non usa canali, ma hai meno controllo: da provare sul banco.</dd>
+</dl></details>
+    <div class="two" id="deskCfg"></div>
+    <h3 style="margin-top:18px">Gruppi interni</h3>
+    <p class="foot">Gruppi che raccolgono canali dentro il mixer, senza uscita fisica (es. cori dinamici da mandare in monitor con un fader solo).</p>
+    <div class="scroll"><table class="ed stack" id="tGrp"><thead><tr><th>Banco</th><th>Group</th><th>Nome</th><th>Canali (es. 25-30, 33)</th><th>Mandato negli Aux</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="row" style="margin-top:8px"><button id="addGrp">+ Gruppo</button></div>
+    <p class="foot">12 mix configurabili Aux/Group + 3 matrici stereo per banco. Il talkback verso l'altro banco usa Monitor Out › Talkback: passa sul link solo quando premi Talk e non occupa canali d'ingresso.</p>
+  </div>
+  <div class="card" id="p-io" hidden>
+    <div class="row"><button class="pri" id="copyTxt">Copia patch come testo</button><button id="expJ">Mostra JSON</button><button id="impJ">Carica JSON incollato</button><span class="foot" id="msg"></span></div>
+    <textarea id="ta" style="margin-top:10px" placeholder="Qui compaiono testo o JSON; incolla qui un JSON salvato e premi Carica."></textarea>
+  </div>
+</section>
+
+<script>
+{
+const MODELS={'SQ-5':{i:16,o:12},'SQ-6':{i:24,o:14},'SQ-7':{i:32,o:16}};
+const DESK={palco:'Regia Palco',sala:'Regia Sala'},SHORT={palco:'Palco',sala:'Sala'};
+const OTHER={palco:'sala',sala:'palco'};
+const ex=()=>{
+  const c=['Kick in','Kick out','Snare up','Snare down','H/H','Tom 1','Floor tom','OH L','OH R','Bass','Guitar','Acustic guitar','Key L','Key R','Synth L','Synth R','Vox Jusef','Vox Massimo','Vox solisti 1','Vox solisti 2','Vox solisti 3','Radio ospite'];
+  const ch=c.map((name,i)=>({n:i+1,name,dev:'locP',s:i+1,palco:true,sala:true}));
+  ch.push({n:23,name:'Video L',dev:'locS',s:1,palco:true,sala:true},{n:24,name:'Video R',dev:'locS',s:2,palco:true,sala:true});
+  for(let k=1;k<=10;k++)ch.push({n:24+k,name:'Coro '+k,dev:'dx1',s:k,palco:true,sala:true});
+  ch.push({n:35,name:'Coppia coro L',dev:'dx1',s:11,palco:true,sala:true},{n:36,name:'Coppia coro R',dev:'dx1',s:12,palco:true,sala:true},
+   {n:37,name:'PC Sala L',dev:'usbS',s:1,palco:false,sala:true},{n:38,name:'PC Sala R',dev:'usbS',s:2,palco:false,sala:true},
+   {n:39,name:'PC Palco L',dev:'usbP',s:1,palco:true,sala:true},{n:40,name:'PC Palco R',dev:'usbP',s:2,palco:true,sala:true});
+  return{v:2,mP:'SQ-6',mS:'SQ-7',dx:{c:2,d:'palco',p:'SLink'},link:{t:'slink',p:'I/O Port',s:'SLink'},ch,
+  tb:{palco:{to:'Aux1, Aux2, Aux3, Aux4, Aux5',x:true,ls:41,pafl:true,mix:'',rxOut:false,rxDev:'locS',rxS:12},sala:{to:'',x:true,ls:41,pafl:false,mix:'',rxOut:true,rxDev:'locP',rxS:11}},sync:'auto',grp:[{desk:'palco',bus:'Grp1',name:'Cori din',ch:'25-30',aux:'Aux2'}],
+  bus:{palco:{aux:10,sp:true},sala:{aux:4,sp:true}},
+  mon:{palco:{on:true,src:'PAFL',mode:'mono',dev:'locP',s:12},sala:{on:true,src:'PAFL',mode:'st',dev:'locS',s:15}},
+  outs:[{name:'IEM band',from:'palco',mix:'Aux 1',dev:'locP',s:1},{name:'Wedge coro',from:'palco',mix:'Aux 2',dev:'locP',s:5},{name:'Wedge solista 1',from:'palco',mix:'Aux 3',dev:'locP',s:6},{name:'Wedge solista 2',from:'palco',mix:'Aux 4',dev:'locP',s:7},{name:'Wedge ospite',from:'palco',mix:'Aux 5',dev:'locP',s:8},
+  {name:'Main L',from:'sala',mix:'LR L',dev:'dx1',s:1},{name:'Main R',from:'sala',mix:'LR R',dev:'dx1',s:2},{name:'Sub',from:'sala',mix:'Mtx 1 L',dev:'dx1',s:4},{name:'Front fill',from:'sala',mix:'Mtx 2 L',dev:'dx1',s:6},{name:'Delay Sx',from:'sala',mix:'Mtx 3 L',dev:'locS',s:1},{name:'Delay Dx',from:'sala',mix:'Mtx 3 R',dev:'dx2',s:1},
+  {name:'Rec PC Sala L',from:'sala',mix:'LR L',dev:'usbS',s:1},{name:'Rec PC Sala R',from:'sala',mix:'LR R',dev:'usbS',s:2}]};
+};
+let S;try{S=JSON.parse(localStorage.getItem('sqRouting2'))}catch(e){}
+if(!S||!S.ch||!S.tb)S=ex();if(!S.mon)S.mon=ex().mon;if(!S.sync)S.sync='auto';if(!Array.isArray(S.grp))S.grp=[];['palco','sala'].forEach(d=>{const t=S.tb[d];if(t.ls==null)t.ls=128;if(t.pafl==null)t.pafl=true;if(t.mix==null)t.mix='';delete t.n;if(!S.mon[d].mode)S.mon[d].mode='st';if(t.rxOut==null){t.rxOut=false;t.rxDev=d==='sala'?'locP':'locS';t.rxS=1}});S.ch.forEach(c=>{if(typeof c.s==='number'&&c.dev&&c.dev.startsWith('st')){}});
+const save=()=>{try{localStorage.setItem('sqRouting2',JSON.stringify(S))}catch(e){}if(typeof RT_TOUCH==='function')RT_TOUCH()};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const model=d=>d==='palco'?S.mP:S.mS;
+const DEVS=['locP','stP','tbP','jkP','usbP','locS','stS','tbS','jkS','usbS','dx1','dx2'];
+const isIn=v=>!v.startsWith('jk'),isOut=v=>!v.startsWith('tb')&&!v.startsWith('st');
+const ST=['ST1L','ST1R','ST2L','ST2R','ST3L','ST3R'];
+const owner=dev=>/P$/.test(dev)?'palco':/S$/.test(dev)?'sala':S.dx.d;
+const tab=dev=>dev.startsWith('usb')?'USB':dev.startsWith('dx')?S.dx.p:'Local';
+const sock=(dev,s)=>dev.startsWith('tb')?'Talk':dev.startsWith('jk')?(['A','B'][Number(s)-1]||'?'):dev.startsWith('st')?(ST[Number(s)-1]||'ST ?'):dev==='dx2'?16+Number(s):Number(s);
+const lport=d=>d==='palco'?S.link.p:S.link.s;
+const devName=dev=>({locP:'Local '+S.mP+' (Palco)',jkP:'Jack A/B '+S.mP+' (Palco)',jkS:'Jack A/B '+S.mS+' (Sala)',stP:'Stereo In '+S.mP+' (Palco)',stS:'Stereo In '+S.mS+' (Sala)',tbP:'Talkback '+S.mP+' (Palco)',usbP:'USB '+S.mP+' (Palco)',locS:'Local '+S.mS+' (Sala)',tbS:'Talkback '+S.mS+' (Sala)',usbS:'USB '+S.mS+' (Sala)',dx1:'DX168 #1',dx2:'DX168 #2'}[dev]);
+const pill=t=>`<span class="pill p-${t==='I/O Port'?'IO':esc(t)}">${esc(t)}</span>`;
+const page=n=>{const a=Math.floor((n-1)/32)*32+1;return a+'–'+(a+31)};
+const rng=a=>{a=[...new Set(a)].sort((x,y)=>x-y);const o=[];for(let i=0;i<a.length;){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j>i?a[i]+'–'+a[j]:''+a[i]);i=j+1}return o.join(', ')||'nessuno'};
+const seq=n=>Array.from({length:n},(_,i)=>i+1);
+const inMax=dev=>dev.startsWith('st')?6:dev.startsWith('usb')?32:dev.startsWith('dx')?16:dev.startsWith('tb')?1:MODELS[model(owner(dev))].i;
+const outMax=dev=>dev.startsWith('jk')?2:dev.startsWith('usb')?32:dev.startsWith('dx')?8:MODELS[model(owner(dev))].o;
+const exists=dev=>!dev.startsWith('dx')||S.dx.c>=(dev==='dx2'?2:1);
+
+function allCh(){
+  return S.ch.filter(c=>String(c.name||'').trim()).sort((a,b)=>a.n-b.n);
+}
+
+const canonMix=x=>{x=String(x||'').trim().replace(/\s+/g,' ');let m;
+  if(m=/^(?:main ?)?lr(?: ?([LR]))?$/i.exec(x))return 'MainLR '+(m[1]||'L').toUpperCase();
+  if(m=/^(aux|grp|mtx) ?(\d+)(?: ?(L|R|mono|m))?$/i.exec(x)){const t=m[1][0].toUpperCase()+m[1].slice(1).toLowerCase(),s=(m[3]||'').toUpperCase();return t+m[2]+(s==='L'||s==='R'?' '+s:(s==='MONO'||s==='M'?'':(t==='Mtx'?' L':'')))}
+  return x};
+const busKey=x=>{const m=/^(Aux|Grp|Mtx)(\d+)/.exec(canonMix(x));return m?m[1]+m[2]:null};
+const srcSel=(t,a,b)=>`${t==='Local'?'Local Socket':t==='USB'?'USB Socket':t==='SLink'?'SLink Socket':'I/O Port Socket'} ${a}${b!=null?'/'+b:''}`;
+function compute(){
+  const linkUsed={palco:new Set(),sala:new Set()};
+  const mk=()=>({inp:[],out:[],tie:[],usb:false,rx:null,sync:'',freeIn:{},freeOut:{},bus:[],free:[]});
+  const R={palco:mk(),sala:mk()},iss=[];
+  const E=t=>iss.push(['e',t]),W=t=>iss.push(['w',t]);
+  if(S.dx.c>0&&lport(S.dx.d)===S.dx.p)E(`Sulla ${DESK[S.dx.d]} la porta ${S.dx.p} è usata sia per le DX168 sia per il link: serve una seconda porta (scheda SLink nello slot I/O Port).`);
+  if(S.link.t==='dante'&&(S.link.p!=='I/O Port'||S.link.s!=='I/O Port'))E('Con Dante il collegamento passa dalle schede nello slot: imposta "I/O Port" su entrambi i banchi.');
+  if(S.link.t==='slink'&&S.link.p==='I/O Port'&&S.link.s==='I/O Port')W('Link I/O Port ↔ I/O Port: servono due schede SLink, una per banco.');
+  const usedIn={},usedN={},usedSock={},chUsed=usedN;
+  const markIn=(dev,s)=>(usedSock[dev]=usedSock[dev]||new Set()).add(s);
+  allCh().forEach(c=>{
+    const n=Number(c.n),s=Number(c.s),nm=c.name||('Ch '+n),st=!!c.st&&!c.dev.startsWith('tb');
+    const nums=st?[n,n+1]:[n];
+    nums.forEach(x=>['palco','sala'].filter(d=>c[d]).forEach(d=>{const kk=d+':'+x;if(usedN[kk])E(`Il canale ${x} sulla ${DESK[d]} è usato due volte (${esc(usedN[kk])} e ${esc(nm)}).`);usedN[kk]=nm}));
+    if(!(n>=1&&n+(st?1:0)<=48))E(`${esc(nm)}: l'SQ ha 48 canali d'ingresso, numero ${n} non valido.`);
+    if(st&&n%2===0)E(`${esc(nm)}: un canale stereo deve partire da un numero dispari (coppie 1-2, 3-4…), non da ${n}.`);
+    if(st&&c.dev.startsWith('st')&&s%2===0)E(`${esc(nm)}: lo Stereo In stereo deve partire da un L (ST1 L, ST2 L, ST3 L).`);
+    if(!exists(c.dev))E(`${esc(nm)}: ${devName(c.dev)} non è collegata nella configurazione.`);
+    if(!c.dev.startsWith('tb')&&!(s>=1&&s+(st?1:0)<=inMax(c.dev)))E(`${esc(nm)}: ${devName(c.dev)} ha ingressi 1–${inMax(c.dev)}${st?' (lo stereo usa '+s+' e '+(s+1)+')':''}.`);
+    const socks=st?[s,s+1]:[s];
+    socks.forEach(x=>{const k=c.dev+':'+x;if(usedIn[k])W(`${esc(nm)} e ${esc(usedIn[k])} usano lo stesso ingresso fisico (${devName(c.dev)} ${c.dev.startsWith('tb')?'':sock(c.dev,x)}).`);usedIn[k]=usedIn[k]||nm;markIn(c.dev,x)});
+    const o=owner(c.dev),t=tab(c.dev),a=sock(c.dev,s),b=st?sock(c.dev,s+1):null;let tied=false;
+    if(t==='USB')R[o].usb=true;
+    ['palco','sala'].forEach(d=>{if(!c[d])return;
+      if(d===o)R[d].inp.push({n,nm,t,num:a,num2:b,st,src:srcSel(t,a,b),note:t==='USB'?'Computer su USB-B':c.dev.startsWith('tb')?'Presa XLR talkback':c.dev.startsWith('st')?'Ingresso stereo di linea':'Preamp qui: gain e 48V'});
+      else{if(!tied){R[o].tie.push({ft:t,fn:a,tt:lport(o),tn:n,what:nm+(st?' L':'')+' → '+DESK[d]});linkUsed[o].add(n);
+          if(st){R[o].tie.push({ft:t,fn:b,tt:lport(o),tn:n+1,what:nm+' R → '+DESK[d]});linkUsed[o].add(n+1)}tied=true}
+        R[d].inp.push({n,nm,t:lport(d),num:n,num2:st?n+1:null,st,src:srcSel(lport(d),n,st?n+1:null),note:t==='USB'?'PC dalla '+DESK[o]:'Solo Trim: gain su '+DESK[o]})}});
+  });
+  let k=97;const usedOut={},usedOutSock={};
+  const occupy=(dev,s)=>(usedOutSock[dev]=usedOutSock[dev]||new Set()).add(Number(s));
+  const takeOut=(dev,s,nm)=>{if(!exists(dev))E(`${esc(nm)}: ${devName(dev)} non è collegata.`);if(!(s>=1&&s<=outMax(dev)))E(`${esc(nm)}: ${devName(dev)} ha uscite 1–${outMax(dev)}.`);
+    const key=dev+':'+s;if(usedOut[key])E(`${esc(nm)} e ${esc(usedOut[key])} vanno sulla stessa uscita fisica (${devName(dev)} ${sock(dev,s)}).`);usedOut[key]=nm;occupy(dev,s)};
+  const monV=[];['palco','sala'].forEach(d=>{const m=S.mon[d];if(!m.on)return;
+    if(m.mode==='mono')monV.push({name:'Monitor fonico '+SHORT[d],from:d,mix:'Listen M',dev:m.dev,s:Number(m.s),mon:1});
+    else['L','R'].forEach((c,i)=>monV.push({name:'Monitor fonico '+SHORT[d]+' '+c,from:d,mix:m.src+' '+c,dev:m.dev,s:Number(m.s)+i,mon:1}))});
+  const outs=[...S.outs.filter(u=>String(u.name||'').trim()),...monV];
+  // socket link scelti a mano: prenotali prima dell'automatico
+  outs.forEach(u=>{const L=Number(u.ls);if(L>0&&owner(u.dev)!==u.from){if(linkUsed[u.from].has(L))E(`${esc(u.name)}: il socket link ${L} è già usato.`);linkUsed[u.from].add(L)}});
+  outs.forEach(u=>{
+    const s=Number(u.s),nm=u.name||u.mix,O=owner(u.dev),t=tab(u.dev),num=sock(u.dev,s),mix=u.mon?u.mix:canonMix(u.mix);
+    takeOut(u.dev,s,nm);
+    if(t==='USB')R[O].usb=true;
+    if(O===u.from)R[O].out.push({mix,nm,t,num,mon:u.mon,note:t==='USB'?'Registrazione sul computer':''});
+    else{let L=Number(u.ls);if(!(L>0)){const P=Number(num);if(P>0&&P<=128&&!linkUsed[u.from].has(P))L=P;else{while(linkUsed[u.from].has(k))k++;L=k}linkUsed[u.from].add(L)}
+      if(L>128)E(`${esc(nm)}: socket link ${L} oltre 128.`);
+      R[u.from].out.push({mix,nm,t:lport(u.from),num:L,mon:u.mon,note:'verso '+DESK[O]});
+      R[O].tie.push({ft:lport(O),fn:L,tt:t,tn:num,what:nm+' da '+DESK[u.from]})}
+  });
+  // Talkback verso l'altro banco: Monitor Out › Talkback (segue il tasto Talk), nessun canale d'ingresso
+  ['palco','sala'].forEach(d=>{const t=S.tb[d];if(!t.x)return;const o=OTHER[d],ls=Number(t.ls);
+    if(!(ls>=1&&ls<=128))E(`Talkback ${DESK[d]}: il socket link deve essere 1–128.`);
+    if(linkUsed[d].has(ls))E(`Talkback ${DESK[d]}: il socket link ${ls} è già usato da un canale o da un mix.`);linkUsed[d].add(ls);
+    R[d].out.push({mix:'Talkback',nm:'Talk → '+DESK[o],t:lport(d),num:ls,mon:1,note:'segue il tasto Talk'});
+    const rx={from:d,t:lport(o),num:ls,pafl:t.pafl,mix:String(t.mix||'').trim(),out:null};
+    if(t.rxOut){const dev=t.rxDev,s=Number(t.rxS);
+      if(owner(dev)!==o)E(`Talkback ${DESK[d]}: l'uscita scelta non è sulla ${DESK[o]}.`);
+      else{takeOut(dev,s,'Talkback '+SHORT[d]);rx.out=tab(dev)+' '+sock(dev,s);R[o].tie.push({ft:lport(o),fn:ls,tt:tab(dev),tn:sock(dev,s),what:'Talkback dalla '+DESK[d]})}}
+    if(Number(t.rxCh)>0){const n=Number(t.rxCh),nm='TB '+SHORT[d];
+      if(!(n>=1&&n<=48))E(`Talkback ${DESK[d]}: canale ${n} non valido.`);
+      const kk=o+':'+n;if(chUsed[kk])E(`Talkback ${DESK[d]}: il canale ${n} sulla ${DESK[o]} è già usato da ${esc(chUsed[kk])}.`);
+      R[o].inp.push({n,nm,t:lport(o),num:ls,num2:null,st:false,src:srcSel(lport(o),ls,null),note:'Talkback dalla '+DESK[d]+' (passa solo col tasto Talk)'});rx.ch=n}
+    R[o].rx=rx;
+    if(!t.pafl&&!rx.mix&&!t.rxOut&&!(Number(t.rxCh)>0))W(`Il talkback della ${DESK[d]} arriva alla ${DESK[o]} ma non va né in cuffia, né in un mix, né su un'uscita.`)});
+  const master=S.sync==='auto'?(S.dx.c>0?S.dx.d:'palco'):S.sync;
+  ['palco','sala'].forEach(d=>{R[d].sync=d===master?'Internal':lport(d);R[d].master=master});
+  // Bus Config, scorte e prese libere
+  ['palco','sala'].forEach(d=>{
+    const r=R[d],A=Math.max(0,Math.min(12,Number(S.bus[d].aux))),G=12-A,mine=S.outs.filter(u=>u.from===d&&String(u.name||'').trim());
+    const names={};mine.forEach(u=>{const key=busKey(u.mix);if(key)(names[key]=names[key]||[]).push(u.name||u.mix)});
+    r.groups=[];const chOn=new Set();r.inp.forEach(x=>{chOn.add(x.n);if(x.st)chOn.add(x.n+1)});
+    S.grp.filter(g=>g.desk===d&&String(g.name||'').trim()).forEach(g=>{const key=busKey(g.bus);
+      if(!key||!/^Grp/.test(key)){E(`Gruppo "${esc(g.name)}": scegli un Group (Grp1…).`);return}
+      if(names[key])W(`${DESK[d]}: ${key} è usato sia come gruppo interno sia su un'uscita.`);
+      (names[key]=names[key]||[]).push(g.name);
+      const mem=[];String(g.ch||'').split(/[,; ]+/).filter(Boolean).forEach(t=>{const m=/^(\d+)(?:-(\d+))?$/.exec(t);if(!m){E(`Gruppo "${esc(g.name)}": "${esc(t)}" non è un canale (usa es. 25-30, 33).`);return}for(let i=+m[1];i<=+(m[2]||m[1]);i++)mem.push(i)});
+      const miss=mem.filter(i=>!chOn.has(i));if(miss.length)W(`Gruppo "${esc(g.name)}" (${DESK[d]}): i canali ${rng(miss)} non sono patchati su questo banco.`);
+      const aux=String(g.aux||'').split(/[,;]+/).map(x=>busKey(x.trim())).filter(Boolean);
+      aux.forEach(a=>{if(!/^Aux/.test(a))W(`Gruppo "${esc(g.name)}": ${a} non è un Aux.`)});
+      r.groups.push({key,name:g.name,mem,aux})});
+    S.tb[d].to.split(/[,;]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>{const key=busKey(x);if(key&&!/^Mtx/.test(key)&&!names[key])W(`${DESK[d]}: il talkback va su ${esc(key)}, che non esce da nessuna parte.`)});
+    Object.keys(names).forEach(key=>{const m=/^(\w{3})(\d+)$/.exec(key),ty=m[1],nn=+m[2];if(ty==='Aux'&&nn>A)E(`${DESK[d]}: usi ${key} ma in Bus Config hai solo ${A} Aux.`);if(ty==='Grp'&&nn>G)E(`${DESK[d]}: usi ${key} ma restano solo ${G} Group (12 − ${A} Aux).`);if(ty==='Mtx'&&nn>6)E(`${DESK[d]}: ${key} non esiste (max 3 matrici stereo o 6 mono).`)});
+    const spares=[];
+    const slot=key=>{if(names[key])r.bus.push({c:r.groups.some(g=>g.key===key)?'g':'u',key,nm:[...new Set(names[key])].join(' / ')});else{r.bus.push({c:'s',key,nm:'scorta'});spares.push(key)}};
+    seq(A).forEach(i=>slot('Aux'+i));seq(G).forEach(i=>slot('Grp'+i));seq(3).forEach(i=>slot('Mtx'+i));
+    const outDevs=DEVS.filter(v=>isOut(v)&&!v.startsWith('usb')&&!v.startsWith('jk')&&exists(v)&&owner(v)===d);
+    const free=[];outDevs.forEach(v=>seq(outMax(v)).forEach(s=>{if(!(usedOutSock[v]&&usedOutSock[v].has(s)))free.push([v,s])}));
+    const pick=new Map();if(S.bus[d].sp)spares.forEach(key=>{const m=/^Aux(\d+)$/.exec(key);if(!m)return;const i=free.findIndex(f=>f[0].startsWith('loc')&&f[1]===+m[1]);if(i>=0)pick.set(key,free.splice(i,1)[0])});
+    if(S.bus[d].sp)spares.forEach(key=>{const f=pick.get(key)||free.shift();if(!f)return;occupy(f[0],f[1]);r.out.push({mix:/^Mtx/.test(key)?key+' L':key,nm:'Scorta',t:tab(f[0]),num:sock(f[0],f[1]),note:'scorta',sp:1})});
+    if(S.bus[d].sp&&spares.length>free.length+0&&spares.some(x=>!r.out.some(o=>busKey(o.mix)===x)))W(`${DESK[d]}: non ci sono abbastanza uscite libere per patchare tutte le scorte.`);
+    DEVS.filter(v=>exists(v)&&owner(v)===d).forEach(v=>{
+      if(v.startsWith('tb'))r.freeIn[devName(v)]=usedSock[v]?[]:['Talk'];
+      else if(v.startsWith('st'))r.freeIn[devName(v)]=seq(6).filter(s=>!(usedSock[v]&&usedSock[v].has(s))).map(s=>ST[s-1].replace(' ',''));
+      else if(isIn(v)){const fi=seq(inMax(v)).filter(s=>!(usedSock[v]&&usedSock[v].has(s)));r.freeIn[devName(v)]=v==='dx2'?fi.map(x=>x+16):fi}
+      if(v.startsWith('jk'))r.freeOut[devName(v)]=seq(2).filter(s=>!(usedOutSock[v]&&usedOutSock[v].has(s))).map(s=>['A','B'][s-1]);
+      else if(isOut(v)){const fo=seq(outMax(v)).filter(s=>!(usedOutSock[v]&&usedOutSock[v].has(s)));r.freeOut[devName(v)]=v==='dx2'?fo.map(x=>x+16):fo}
+    });
+    const usedCh=new Set();r.inp.forEach(x=>{usedCh.add(x.n);if(x.st)usedCh.add(x.n+1)});r.free=seq(48).filter(n=>!usedCh.has(n));
+  });
+  if(S.link.t==='dante')W('Con Dante, oltre al patch sugli SQ, va fatto il routing in Dante Controller tra le due schede (canale N → canale N).');
+  if(!iss.some(i=>i[0]==='e'))iss.unshift(['ok','Nessun conflitto.']);
+  return{R,iss};
+}
+
+function chain(){
+  const dx=S.dx.c,dd=S.dx.d,other=OTHER[dd];
+  const desk=d=>`<div class="node desk"><b>${esc(model(d))}</b><small>${DESK[d]}</small><small>USB: PC ${SHORT[d]} · TB ${S.tb[d].x?'→ '+SHORT[OTHER[d]]:'locale'} · clock ${S.sync==='auto'?((S.dx.c>0?S.dx.d:'palco')===d?'master':'slave'):(S.sync===d?'master':'slave')}</small></div>`;
+  const wire=t=>`<div class="wire"><span>${t}</span></div>`;
+  let h='';
+  if(dx===2)h+=`<div class="node dx"><b>DX168 #2</b><small>In 17–32 · Out 17–24</small></div>`+wire('B → A<br>cascade');
+  if(dx>=1)h+=`<div class="node dx"><b>DX168 #1</b><small>In 1–16 · Out 1–8</small></div>`+wire(`A → ${esc(S.dx.p)}`);
+  h+=desk(dd)+wire(`${esc(lport(dd))} ↔ ${esc(lport(other))}<br>${S.link.t==='dante'?'Dante':'SLink'}`)+desk(other);
+  $('chain').innerHTML=h;
+}
+
+const freeHtml=o=>Object.entries(o).map(([k,v])=>`<p><span class="k">${esc(k)}:</span> ${esc(typeof v[0]==='string'?v.join(', '):rng(v))}</p>`).join('');
+// ---- Emulazione del display I/O dell'SQ (come sul mixer) ----
+const VIEW={palco:{grp:'in',pg:'inch',tab:'Local',page:0,tsrc:'Local',tpage:0,sel:''},sala:{grp:'in',pg:'inch',tab:'Local',page:0,tsrc:'Local',tpage:0,sel:''}};
+const SUBS={in:[['inch','Input Channel'],['mext','Mix Ext In']],out:[['dout','IP Direct Outputs'],['mout','Mix Out'],['rfx','Rack FX'],['mon','Monitor Out']],tie:[['Local','Local'],['SLink','SLink'],['USB','USB'],['I/O Port','I/O Port']]};
+const TITLE={in:'Input Patch',out:'Output Patch',tie:'Tie Lines'};
+const STK=['ST1L','ST1R','ST2L','ST2R','ST3L','ST3R'];
+const paged=t=>t==='SLink'||t==='I/O Port';
+let LASTR=null;
+function portState(d,t){ // cosa c'è collegato alla porta, come la scritta azzurra sotto la tab
+  if(lport(d)===t)return{lab:S.link.t==='dante'?'Dante':'gigaACE/GX',kind:'link'};
+  if(S.dx.c>0&&S.dx.d===d&&S.dx.p===t)return{lab:'DX',kind:'dx'};
+  return{lab:'Not Connected',kind:'none'};
+}
+function cols(d,t,dir,page){
+  const m=MODELS[model(d)];
+  if(t==='Local')return dir==='in'?[...seq(m.i).map(String),...STK,'Talk']:[...seq(m.o).map(String),'A','B','AES L','AES R'];
+  if(t==='USB')return seq(32).map(String);
+  if(t==='ME')return seq(40).map(String);
+  return seq(32).map(i=>String(page*32+i));
+}
+function avail(d,t,dir,k){
+  if(!paged(t))return true;const p=portState(d,t),n=+k;
+  if(p.kind==='link')return true;
+  if(p.kind==='dx')return dir==='in'?n<=16*S.dx.c:(n<=8||(S.dx.c>1&&n>=17&&n<=24));
+  return false;
+}
+const ck=v=>String(v).replace(/^ST(\d) ?([LR])$/,'ST$1$2').replace(/^Talkback$/,'Talk');
+function usage(r){const i=new Set(),o=new Set();
+  r.inp.forEach(x=>{i.add(x.t+'|'+ck(x.num));if(x.num2!=null)i.add(x.t+'|'+ck(x.num2))});
+  r.tie.forEach(x=>{i.add(x.ft+'|'+ck(x.fn));o.add(x.tt+'|'+ck(x.tn))});
+  r.out.forEach(x=>o.add(x.t+'|'+ck(x.num)));
+  if(r.rx&&r.rx.mix)i.add(r.rx.t+'|'+r.rx.num);
+  return{in:i,out:o}}
+function mixRowsFull(d,r){
+  const A=+S.bus[d].aux,G=12-A,used=new Set(r.out.filter(x=>!x.mon).map(x=>x.mix)),rows=[];
+  const add=b=>{if(used.has(b+' L')||used.has(b+' R'))rows.push(b+' L',b+' R');else rows.push(b)};
+  seq(A).forEach(i=>add('Aux'+i));seq(G).forEach(i=>add('Grp'+i));rows.push('MainLR L','MainLR R');seq(3).forEach(i=>{if(used.has('Mtx'+i))rows.push('Mtx'+i);else rows.push('Mtx'+i+' L','Mtx'+i+' R')});
+  [...used].forEach(m=>{if(!rows.includes(m))rows.push(m)});return rows}
+function chRows(r){const rows=[];for(let n=1;n<=48;n++){const x=r.inp.find(i=>i.n===n);rows.push({key:'Ip'+n,lab:x?x.nm:'Ip'+n,named:!!x,x});if(x&&x.st)n++}return rows}
+function pageData(d){
+  const v=VIEW[d],r=LASTR[d],P=[];let rows=[],dir='out',tabs=['Local','SLink','ME','USB','I/O Port'];
+  if(v.grp==='in'){dir='in';tabs=['Local','SLink','USB','I/O Port'];
+    if(v.pg==='inch'){rows=chRows(r).map(o=>{if(o.x){const x=o.x;P.push({row:o.key,t:x.t,k:ck(x.num),lr:x.st?'L':'',txt:`${x.nm} (Ip${x.n}${x.st?'/'+(x.n+1):''}) ← ${x.src} · ${x.note}`});if(x.st)P.push({row:o.key,t:x.t,k:ck(x.num2),lr:'R',txt:`${x.nm} R ← ${x.src}`})}return o})}
+    else{const A=+S.bus[d].aux;rows=[...seq(A).map(i=>'Aux'+i),...seq(12-A).map(i=>'Grp'+i),'MainLR',...seq(3).map(i=>'Mtx'+i)].map(k=>({key:k,lab:k,named:false}));
+      if(r.rx&&r.rx.mix)r.rx.mix.split(/[,;]+/).map(x=>x.trim()).filter(Boolean).forEach(m=>{const kk=(busKey(m)||canonMix(m).replace(/ [LR]$/,''));let row=rows.find(x=>x.key===kk);if(!row){row={key:kk,lab:kk};rows.push(row)}row.named=true;P.push({row:kk,t:r.rx.t,k:String(r.rx.num),txt:`${kk} Ext In ← ${r.rx.t} ${r.rx.num} · talkback dalla ${DESK[r.rx.from]}`})})}}
+  else if(v.grp==='out'){
+    if(v.pg==='dout')rows=chRows(r).map(o=>({key:o.key,lab:o.lab,named:o.named}));
+    else if(v.pg==='rfx')rows=seq(8).flatMap(i=>['L','R'].map(c=>({key:'FX'+i+'Rtn '+c,lab:'FX'+i+'Rtn '+c,named:false})));
+    else if(v.pg==='mout'){const nm={};r.out.filter(x=>!x.mon).forEach(x=>{(nm[x.mix]=nm[x.mix]||[]).push(x.nm);P.push({row:x.mix,t:x.t,k:ck(x.num),txt:`${x.mix} (${x.nm}) → ${x.t} ${x.num}${x.note?' · '+x.note:''}`})});
+      rows=mixRowsFull(d,r).map(k=>{const g=(r.groups||[]).find(x=>x.key===k);const n=(nm[k]||[]).filter(s=>s!=='Scorta');return{key:k,lab:g?g.name:n.length===1?n[0]:k,named:!!nm[k]||!!g,title:k+(g?' · gruppo interno':'')}})}
+    else{const nm={};r.out.filter(x=>x.mon).forEach(x=>{nm[x.mix]=x.nm;P.push({row:x.mix,t:x.t,k:ck(x.num),txt:`${x.mix} → ${x.t} ${x.num} · ${x.nm}`})});
+      rows=['PAFL L','PAFL R','Listen L','Listen R','Listen M','Talkback'].map(k=>({key:k,lab:k,named:!!nm[k]}))}}
+  else{const src=v.tsrc,lab=src==='I/O Port'?'IO Port':src;let keys;
+    if(src==='Local'){const m=MODELS[model(d)];keys=[...seq(m.i).map(String),...STK,'Talk']}else if(src==='USB')keys=seq(32).map(String);else keys=seq(32).map(i=>String(v.tpage*32+i));
+    rows=keys.map(k=>({key:src+'|'+k,lab:/^\d+$/.test(k)?lab+' '+k:k,named:false}));
+    r.tie.filter(x=>x.ft===src).forEach(x=>{const key=src+'|'+ck(x.fn);const row=rows.find(o=>o.key===key);if(row)row.named=true;P.push({row:key,t:x.tt,k:ck(x.tn),txt:`Tie line: ${x.ft} ${x.fn} → ${x.tt} ${x.tn} · ${x.what}`})})}
+  return{rows,P,dir,tabs};
+}
+function sqScreen(d){
+  const v=VIEW[d],r=LASTR[d],box=$(d==='palco'?'scrP':'scrS'),U=usage(r);
+  const {rows,P,dir,tabs}=pageData(d);
+  if(!tabs.includes(v.tab)){v.tab='Local';v.page=0}
+  const subs=SUBS[v.grp].map(([id,l])=>{const on=v.grp==='tie'?v.tsrc===id:v.pg===id;const dots=v.grp==='tie'&&paged(id)?`<i class="vd">${seq(4).map(i=>`<b${on&&v.tpage===i-1?' class="on"':''}></b>`).join('')}</i>`:'';return`<button class="sq-sub${on?' on':''}" data-sub="${esc(id)}"><span>${esc(l)}</span>${dots}</button>`}).join('');
+  const grps=[['in','Inputs'],['out','Outputs'],['tie','Tie Lines']].map(([g,l])=>`<button class="sq-grp${v.grp===g?' on':''}" data-grp="${g}"><span>${l}${v.grp===g?' ›':''}</span></button>`).join('');
+  const tabH=tabs.map(t=>{const p=paged(t)?portState(d,t):null;const sub=t==='ME'?'<em class="me">SLink &nbsp;I/O Port</em>':p?`<em>${esc(p.lab)}</em>`:'';const dots=paged(t)?`<i class="pd">${seq(4).map(i=>`<b${v.tab===t&&v.page===i-1?' class="on"':''}></b>`).join('')}</i>`:'';
+    return`<button class="sq-tab${v.tab===t?' on':''}" data-tab="${esc(t)}"><span>${esc(t)}</span>${sub}${dots}</button>`}).join('');
+  const C=cols(d,v.tab,dir,v.page),uSet=dir==='in'?U.in:U.out;
+  const hit={};P.filter(p=>p.t===v.tab).forEach(p=>hit[p.row+'#'+p.k]=p);
+  const head=C.map(c=>{const a=avail(d,v.tab,dir,c);return`<th class="${!a?'na':uSet.has(v.tab+'|'+c)?'us':'fr'}">${esc(c)}</th>`}).join('');
+  const body=rows.map(rw=>`<tr><th class="rl${rw.named?'':' dim'}" data-row="${esc(rw.lab)}" title="${esc(rw.title||rw.lab)}">${esc(rw.lab)}</th>${C.map(c=>{const p=hit[rw.key+'#'+c],a=avail(d,v.tab,dir,c);return p?`<td class="on" data-txt="${esc(p.txt)}">${p.lr||''}</td>`:`<td${a?'':' class="na"'}></td>`}).join('')}</tr>`).join('');
+  const nOther=P.filter(p=>p.t!==v.tab).length,nHere=P.length-nOther;
+  const sel=v.sel||(rows.find(x=>x.named)||rows[0]||{lab:''}).lab;
+  const ev=S.event||'—';
+  box.innerHTML=`<div class="sq-top"><div class="sq-chip"><small>${v.grp==='out'?'Mix':'Ip'}</small><b>${esc(sel)}</b></div><div class="sq-title">${TITLE[v.grp]}</div><div class="sq-scene"><small>Current:</small><b>${esc(ev)}</b></div><div class="sq-scene"><small>Next:</small><b>${esc(ev)}</b></div><div class="sq-main"><small>Main</small><b>MainLR</b></div></div>
+  <div class="sq-body"><nav class="sq-l1">${grps}</nav><nav class="sq-l2">${subs}</nav>
+  <div class="sq-c"><div class="sq-tabs"><div class="sq-cap">${dir==='in'?'Input<br>Sockets':'Output<br>Sockets'}</div>${tabH}</div>
+  <div class="sq-mx"><table><thead><tr><th class="rl corner"><span class="patch">Patch</span></th>${head}</tr></thead><tbody>${body}</tbody></table></div></div></div>`;
+  $('st-'+d).textContent=`${nHere} patch in questa tab${nOther?` · altre ${nOther} in altre tab`:''}. Tocca un quadrato per i dettagli; tocca di nuovo SLink o I/O Port per cambiare pagina (1–32, 33–64…).`;
+}
+function setupPanel(d){const r=LASTR[d],tb=S.tb[d],A=+S.bus[d].aux;
+  const ins=r.inp.map(x=>`<tr><td class="num">${x.n}${x.st?'/'+(x.n+1):''}</td><td>${esc(x.nm)}</td><td>${esc(x.src)}</td><td class="note">${esc(x.note)}</td></tr>`).join('');
+  $(d==='palco'?'setP':'setS').innerHTML=`<div class="grid">
+  <div class="card"><h3>Setup › Audio › Digital I/O · Audio Sync</h3><p><b>${esc(r.sync)}</b> ${r.sync==='Internal'?'· questo banco è il master clock':'· segue la '+DESK[r.master]}</p>${S.dx.c>0&&S.dx.d===d?'<p class="foot">Le DX168 prendono il clock da questo banco.</p>':''}</div>
+  <div class="card"><h3>Talkback</h3><p>Presa Talk · tasto Talk → ${esc(tb.to||'—')}</p><p>${tb.x?`Monitor Out › Talkback → ${esc(lport(d))} ${esc(tb.ls)} (verso ${DESK[OTHER[d]]})`:'Non inviato all\'altro banco'}</p>${r.rx?`<p>Dalla ${DESK[r.rx.from]} arriva su ${esc(r.rx.t)} ${esc(r.rx.num)}${r.rx.out?` → tie line su ${esc(r.rx.out)}`:''}${r.rx.ch?` → canale Ip${r.rx.ch} "TB ${SHORT[r.rx.from]}" (mandalo negli Aux che vuoi)`:''}${r.rx.mix?` · Mix Ext In: ${esc(r.rx.mix)}`:''}</p>`:''}</div>
+  <div class="card"><h3>Setup › Audio › PAFL</h3><p>Cuffia = bus PAFL.</p><p>Ext in to PAFL: <b>${r.rx&&r.rx.pafl?'On':'Off'}</b>${r.rx&&r.rx.pafl?` · sorgente ${esc(r.rx.t)} Socket ${esc(r.rx.num)} (talkback ${SHORT[r.rx.from]}) <span class="foot">— verifica che la lista Ext in Source Select offra ${esc(r.rx.t)}</span>`:''}</p></div>
+  <div class="card"><h3>USB</h3><p>${r.usb?'Modalità <b>USB-B</b> · computer collegato':'Non usata'}</p></div>
+  <div class="card wide"><h3>Mixer Config › Bus Config: ${A} Aux · ${12-A} Group · 3 Matrix</h3><div class="bus">${r.bus.map(b=>`<div class="${b.c}"><b>${esc(b.key)}</b>${esc(b.nm)}</div>`).join('')}</div><p class="foot">Verde = in uso · viola = gruppo interno · ambra = scorta</p></div>
+  ${(r.groups||[]).length?`<div class="card wide"><h3>Gruppi interni (Routing)</h3>${r.groups.map(g=>`<p><b>${esc(g.key)} "${esc(g.name)}"</b> ← canali ${esc(rng(g.mem))} · nessuna uscita fisica${g.aux.length?` · mandato in ${esc(g.aux.join(', '))}`:''}</p>`).join('')}<p class="foot">Sul mixer: seleziona ogni canale › Routing › assegnalo al gruppo; poi seleziona il gruppo › Routing › alza le mandate verso gli Aux. Toglilo da MainLR se non serve.</p></div>`:''}
+  <div class="card wide"><h3>Processing › Preamp › Source Select</h3><div class="scroll"><table class="stack"><thead><tr><th>Ip</th><th>Nome</th><th>Source Select</th><th>Note</th></tr></thead><tbody>${ins}</tbody></table></div></div>
+  <div class="card wide"><h3>Liberi</h3><p><span class="k">Canali Ip:</span> ${rng(r.free)}</p><p class="k">Ingressi fisici</p>${freeHtml(r.freeIn)}<p class="k">Uscite fisiche</p>${freeHtml(r.freeOut)}</div></div>`}
+function screens(R){LASTR=R;['palco','sala'].forEach(d=>{sqScreen(d);setupPanel(d)});$('t-sqP').textContent='Display '+S.mP+' Palco';$('t-sqS').textContent='Display '+S.mS+' Sala'}
+['palco','sala'].forEach(d=>{const box=$(d==='palco'?'scrP':'scrS');
+  box.addEventListener('click',e=>{const v=VIEW[d];const g=e.target.closest('[data-grp]'),sb=e.target.closest('[data-sub]'),t=e.target.closest('[data-tab]'),c=e.target.closest('td.on'),rl=e.target.closest('[data-row]');
+    if(g){v.grp=g.dataset.grp;if(v.grp==='in')v.pg='inch';if(v.grp==='out')v.pg='mout';v.sel='';sqScreen(d);return}
+    if(sb){const id=sb.dataset.sub;if(v.grp==='tie'){if(v.tsrc===id&&paged(id))v.tpage=(v.tpage+1)%4;else{v.tsrc=id;v.tpage=0}}else v.pg=id;v.sel='';sqScreen(d);return}
+    if(t){const tb=t.dataset.tab;if(v.tab===tb&&paged(tb))v.page=(v.page+1)%4;else{v.tab=tb;v.page=0}sqScreen(d);return}
+    if(c){$('st-'+d).textContent=c.dataset.txt;box.querySelectorAll('td.sel').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');return}
+    if(rl){v.sel=rl.dataset.row;const chip=box.querySelector('.sq-chip b');if(chip)chip.textContent=v.sel}});
+});
+
+const hd=`<td><div class="row" style="flex-wrap:nowrap;gap:2px"><span class="h" title="Trascina per spostare" aria-hidden="true">⠿</span><span class="mv"><button class="x" data-mv="-1" aria-label="Sposta su">▲</button><button class="x" data-mv="1" aria-label="Sposta giù">▼</button></span></div></td>`;
+const devOpts=(v,list)=>list.map(d=>`<option value="${d}"${d===v?' selected':''}>${esc(devName(d))}</option>`).join('');
+function edIn(){
+  $('tIn').tBodies[0].innerHTML=S.ch.map((c,i)=>`<tr data-i="${i}"${String(c.name||'').trim()?'':' class="blank"'}>${hd}<td><input class="n" type="number" data-k="n" value="${esc(c.n)}" aria-label="Canale"></td><td><input data-k="name" value="${esc(c.name)}" aria-label="Nome"></td><td><select data-k="dev" aria-label="Ingresso fisico">${devOpts(c.dev,DEVS.filter(isIn))}</select></td><td>${c.dev.startsWith('st')?`<select class="s" data-k="s" aria-label="Socket">${ST.map((x,j)=>`<option value="${j+1}"${+c.s===j+1?' selected':''}>${x}</option>`).join('')}</select>`:`<input class="s" type="number" data-k="s" value="${esc(c.s)}" aria-label="Socket"${c.dev.startsWith('tb')?' disabled':''}>`}</td><td><input type="checkbox" data-k="st"${c.st?' checked':''} aria-label="Canale stereo (L R)"${c.dev.startsWith('tb')?' disabled':''}></td><td><input type="checkbox" data-k="palco"${c.palco?' checked':''} aria-label="Usato in palco"></td><td><input type="checkbox" data-k="sala"${c.sala?' checked':''} aria-label="Usato in sala"></td><td><button class="x" data-del="in" aria-label="Elimina">✕</button></td></tr>`).join('');
+}
+function edOut(){
+  const L=DEVS.filter(isOut);
+  $('tOut').tBodies[0].innerHTML=S.outs.map((u,i)=>`<tr data-i="${i}"${String(u.name||'').trim()?'':' class="blank"'}>${hd}<td><input data-k="name" value="${esc(u.name)}" aria-label="Nome"></td><td><select data-k="from" aria-label="Dal banco"><option value="palco"${u.from==='palco'?' selected':''}>Regia Palco</option><option value="sala"${u.from==='sala'?' selected':''}>Regia Sala</option></select></td><td><input data-k="mix" list="mixes" value="${esc(u.mix)}" aria-label="Mix"></td><td><select data-k="dev" aria-label="Uscita fisica">${devOpts(u.dev,L)}</select></td><td><input class="s" type="number" data-k="s" value="${esc(u.s)}" aria-label="Socket"></td><td><input class="s" type="number" data-k="ls" value="${esc(u.ls||'')}" placeholder="auto" aria-label="Socket link" title="Solo se l'uscita è sull'altro banco"></td><td><button class="x" data-del="out" aria-label="Elimina">✕</button></td></tr>`).join('');
+}
+
+function tbHelp(src){const dst=OTHER[src],t=S.tb[src],ls=esc(t.ls),m=S.mon[dst];
+  const on={a:!!t.pafl,b:!!t.rxOut,c:Number(t.rxCh)>0,d:!!String(t.mix||'').trim()};
+  const cl={};Object.keys(on).forEach(k=>cl[k]=on[k]?'c-coral':'c-gray');
+  const monTxt=m.on?'+ monitor '+esc(m.dev.startsWith('loc')?'Local '+m.s:devName(m.dev)+' '+sock(m.dev,Number(m.s))):'solo in cuffia';
+  return `<svg width="100%" class="tbsvg" viewBox="0 0 680 560" role="img"><title>Percorso del talkback da ${DESK[src]} a ${DESK[dst]}</title><desc>Dal microfono talk della ${model(src)} il segnale passa dal tasto Talk, esce da Monitor Out Talkback sul socket SLink 50, attraversa il cavo SLink e arriva alla ${model(dst)}, dove ci sono quattro modi per usarlo.</desc>
+<defs><marker id="tbArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+<rect x="30" y="30" width="620" height="110" rx="12" fill="none" stroke="var(--b)" stroke-dasharray="4 4" stroke-width="0.8"/>
+<text class="th" x="46" y="50">${model(src)} ${DESK[src]}</text>
+<g class="c-teal"><rect x="50" y="66" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="115" y="84" text-anchor="middle" dominant-baseline="central">Microfono talk</text><text class="ts" x="115" y="104" text-anchor="middle" dominant-baseline="central">presa XLR Talk</text></g>
+<g class="c-teal"><rect x="200" y="66" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="265" y="84" text-anchor="middle" dominant-baseline="central">Tasto Talk</text><text class="ts" x="265" y="104" text-anchor="middle" dominant-baseline="central">apre il segnale</text></g>
+<g class="c-teal"><rect x="350" y="66" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="415" y="84" text-anchor="middle" dominant-baseline="central">Talkback out</text><text class="ts" x="415" y="104" text-anchor="middle" dominant-baseline="central">Monitor Out</text></g>
+<g class="c-teal"><rect x="500" y="66" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="565" y="84" text-anchor="middle" dominant-baseline="central">SLink out ${ls}</text><text class="ts" x="565" y="104" text-anchor="middle" dominant-baseline="central">coppia ${ls} del cavo</text></g>
+<line x1="180" y1="94" x2="198" y2="94" class="arr" marker-end="url(#tbArr)"/>
+<line x1="330" y1="94" x2="348" y2="94" class="arr" marker-end="url(#tbArr)"/>
+<line x1="480" y1="94" x2="498" y2="94" class="arr" marker-end="url(#tbArr)"/>
+<line x1="565" y1="122" x2="565" y2="242" class="arr" stroke-width="3" marker-end="url(#tbArr)"/>
+<text class="ts" x="550" y="172" text-anchor="end">Cavo SLink = multicore digitale</text>
+<text class="ts" x="550" y="190" text-anchor="end">(128 coppie per verso)</text>
+<rect x="30" y="210" width="620" height="300" rx="12" fill="none" stroke="var(--b)" stroke-dasharray="4 4" stroke-width="0.8"/>
+<text class="th" x="46" y="230">${model(dst)} ${DESK[dst]}</text>
+<g class="c-purple"><rect x="500" y="244" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="565" y="262" text-anchor="middle" dominant-baseline="central">SLink in ${ls}</text><text class="ts" x="565" y="282" text-anchor="middle" dominant-baseline="central">arriva qui</text></g>
+<path d="M565 300 V320 H115" fill="none" stroke="var(--s)" stroke-width="1"/>
+<line x1="115" y1="320" x2="115" y2="338" class="arr" marker-end="url(#tbArr)"/>
+<line x1="265" y1="320" x2="265" y2="338" class="arr" marker-end="url(#tbArr)"/>
+<line x1="415" y1="320" x2="415" y2="338" class="arr" marker-end="url(#tbArr)"/>
+<line x1="565" y1="320" x2="565" y2="338" class="arr" marker-end="url(#tbArr)"/>
+<g class="${cl.a}"><rect x="50" y="340" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="115" y="358" text-anchor="middle" dominant-baseline="central">A · Ext In PAFL</text><text class="ts" x="115" y="378" text-anchor="middle" dominant-baseline="central">${on.a?"attivo":"non usato"}</text></g>
+<g class="${cl.b}"><rect x="200" y="340" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="265" y="358" text-anchor="middle" dominant-baseline="central">B · Tie line</text><text class="ts" x="265" y="378" text-anchor="middle" dominant-baseline="central">verso un'uscita</text></g>
+<g class="${cl.c}"><rect x="350" y="340" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="415" y="358" text-anchor="middle" dominant-baseline="central">C · Canale</text><text class="ts" x="415" y="378" text-anchor="middle" dominant-baseline="central">canale libero</text></g>
+<g class="${cl.d}"><rect x="500" y="340" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="565" y="358" text-anchor="middle" dominant-baseline="central">D · Mix Ext In</text><text class="ts" x="565" y="378" text-anchor="middle" dominant-baseline="central">entra in un Aux</text></g>
+<line x1="115" y1="396" x2="115" y2="428" class="arr" marker-end="url(#tbArr)"/>
+<line x1="265" y1="396" x2="265" y2="428" class="arr" marker-end="url(#tbArr)"/>
+<line x1="415" y1="396" x2="415" y2="428" class="arr" marker-end="url(#tbArr)"/>
+<line x1="565" y1="396" x2="565" y2="428" class="arr" marker-end="url(#tbArr)"/>
+<g class="${cl.a}"><rect x="50" y="430" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="115" y="448" text-anchor="middle" dominant-baseline="central">Cuffia fonico</text><text class="ts" x="115" y="468" text-anchor="middle" dominant-baseline="central">${monTxt}</text></g>
+<g class="${cl.b}"><rect x="200" y="430" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="265" y="448" text-anchor="middle" dominant-baseline="central">Una cassa</text><text class="ts" x="265" y="468" text-anchor="middle" dominant-baseline="central">costa 1 uscita</text></g>
+<g class="${cl.c}"><rect x="350" y="430" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="415" y="448" text-anchor="middle" dominant-baseline="central">Aux musicisti</text><text class="ts" x="415" y="468" text-anchor="middle" dominant-baseline="central">costa 1 canale</text></g>
+<g class="${cl.d}"><rect x="500" y="430" width="130" height="56" rx="8" stroke-width="0.5"/><text class="th" x="565" y="448" text-anchor="middle" dominant-baseline="central">Aux musicisti</text><text class="ts" x="565" y="468" text-anchor="middle" dominant-baseline="central">senza canale</text></g>
+<rect class="c-coral" x="40" y="526" width="14" height="14" rx="3" stroke-width="0.5"/>
+<text class="ts" x="62" y="537">In arancio: quello che è attivo in questo evento</text>
+</svg>
+`}
+function drawTbHelp(){const sel=$('tbHelpSrc');if(sel)$('tbHelpSvg').innerHTML=tbHelp(sel.value)}
+function edDesk(){drawTbHelp();
+  $('deskCfg').innerHTML=['palco','sala'].map(d=>`<fieldset><legend>${DESK[d]} (${esc(model(d))})</legend>
+   <label class="f">Talkback assegnato a (mix separati da virgola)<input data-d="${d}" data-g="tb" data-k="to" value="${esc(S.tb[d].to)}" list="mixes"></label><div class="hint">I mix di questo banco dove senti il talk quando premi (come i tasti "talk to aux").</div>
+   <div class="row"><label class="c"><input type="checkbox" data-d="${d}" data-g="tb" data-k="x"${S.tb[d].x?' checked':''}> Manda il talkback (tasto Talk) alla ${DESK[OTHER[d]]} sul socket link</label><input type="number" style="width:90px" data-d="${d}" data-g="tb" data-k="ls" value="${esc(S.tb[d].ls)}" aria-label="Socket link talkback"></div><div class="hint">Monitor Out › Talkback esce su questa coppia del cavo link verso l'altro banco. Da solo non si sente da nessuna parte: scegli sotto come usarlo all'arrivo (A, B, C, D).</div>
+   <label class="c"><input type="checkbox" data-d="${d}" data-g="tb" data-k="pafl"${S.tb[d].pafl?' checked':''}> …e alla ${DESK[OTHER[d]]} lo senti in cuffia (Ext In a PAFL)</label><div class="hint">A · Va nel bus d'ascolto: cuffia e monitor del fonico (se esce dal PAFL/Listen). Non costa nulla.</div>
+   <div class="row"><label class="c"><input type="checkbox" data-d="${d}" data-g="tb" data-k="rxOut"${S.tb[d].rxOut?' checked':''}> …e alla ${DESK[OTHER[d]]} esce con una tie line su</label><select style="width:auto" data-d="${d}" data-g="tb" data-k="rxDev" aria-label="Uscita talkback">${devOpts(S.tb[d].rxDev,DEVS.filter(v=>isOut(v)&&owner(v)===OTHER[d]))}</select><input type="number" style="width:80px" data-d="${d}" data-g="tb" data-k="rxS" value="${esc(S.tb[d].rxS)}" aria-label="Socket uscita talkback"></div><div class="hint">B · Va dritto su un'uscita fisica (es. cassetta talk). Costa un'uscita.</div>
+   <div class="row"><label class="c">…e alla ${DESK[OTHER[d]]} entra sul canale (0 = no)</label><input type="number" style="width:80px" data-d="${d}" data-g="tb" data-k="rxCh" value="${esc(S.tb[d].rxCh||0)}" aria-label="Canale d'ingresso per il talkback"></div><div class="hint">C · Entra su un canale libero (scrivi il numero): fader, mute e mandate negli Aux dei musicisti. Costa un canale.</div>
+   <label class="f">…e alla ${DESK[OTHER[d]]} va anche nei mix (Mix Ext In)<input data-d="${d}" data-g="tb" data-k="mix" value="${esc(S.tb[d].mix)}" placeholder="es. Aux 1, Aux 2"></label><div class="hint">D · Si somma dentro questi mix senza usare canali (meno controllo sul livello).</div>
+   <label class="f">Bus Config: numero di Aux (gli altri dei 12 diventano Group)<select data-d="${d}" data-g="bus" data-k="aux">${seq(13).map(i=>i-1).map(i=>`<option value="${i}"${+S.bus[d].aux===i?' selected':''}>${i} Aux · ${12-i} Group</option>`).join('')}</select></label>
+   <div class="row"><label class="c"><input type="checkbox" data-d="${d}" data-g="mon" data-k="on"${S.mon[d].on?' checked':''}> Monitor fonico</label><select style="width:auto" data-d="${d}" data-g="mon" data-k="mode" aria-label="Stereo o mono"><option value="st"${S.mon[d].mode!=='mono'?' selected':''}>Stereo L/R</option><option value="mono"${S.mon[d].mode==='mono'?' selected':''}>Mono (Listen M)</option></select></div>
+   <div class="grid"><label class="f">Sorgente (solo stereo)<select data-d="${d}" data-g="mon" data-k="src">${['PAFL','Listen'].map(x=>`<option${S.mon[d].src===x?' selected':''}>${x}</option>`).join('')}</select></label>
+   <label class="f">Uscita fisica (in stereo R = socket successivo)<select data-d="${d}" data-g="mon" data-k="dev">${devOpts(S.mon[d].dev,DEVS.filter(isOut))}</select></label>
+   <label class="f">Socket (L)<input type="number" data-d="${d}" data-g="mon" data-k="s" value="${esc(S.mon[d].s)}"></label></div>
+   <label class="c"><input type="checkbox" data-d="${d}" data-g="bus" data-k="sp"${S.bus[d].sp?' checked':''}> Patcha Aux, Group e Matrix di scorta sulle uscite libere di questo banco</label></fieldset>`).join('');
+}
+$('tbHelpSrc').addEventListener('change',drawTbHelp);
+$('deskCfg').addEventListener('input',e=>{const el=e.target;if(!el.dataset.g)return;const o=S[el.dataset.g][el.dataset.d],k=el.dataset.k;o[k]=el.type==='checkbox'?el.checked:(el.type==='number'||(el.tagName==='SELECT'&&el.dataset.g==='bus')?Number(el.value):el.value);refresh()});
+$('deskCfg').addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.k==='rxOut')refresh()});
+$('mixes').innerHTML=['MainLR L','MainLR R',...seq(12).map(i=>'Aux'+i),...seq(12).flatMap(i=>['Aux'+i+' L','Aux'+i+' R']),...seq(12).map(i=>'Grp'+i),...[1,2,3].flatMap(m=>['Mtx'+m+' L','Mtx'+m+' R'])].map(m=>`<option value="${m}">`).join('');
+
+function cfgIn(){$('sy').value=S.sync;$('mP').value=S.mP;$('mS').value=S.mS;$('dxC').value=S.dx.c;$('dxD').value=S.dx.d;$('dxP').value=S.dx.p;$('lT').value=S.link.t;$('lP').value=S.link.p;$('lS').value=S.link.s}
+function refresh(){save();chain();drawTbHelp();const {R,iss}=compute();const bad=iss.filter(i=>i[0]!=='ok');$('issues').innerHTML=bad.map(([c,t])=>`<li class="${c}">${t}</li>`).join('');$('sum').textContent=bad.some(i=>i[0]==='e')?'':'✓ Nessun conflitto';screens(R);return R}
+function edGrp(){$('tGrp').tBodies[0].innerHTML=S.grp.map((g,i)=>`<tr data-i="${i}"><td><select data-k="desk" aria-label="Banco"><option value="palco"${g.desk==='palco'?' selected':''}>Regia Palco</option><option value="sala"${g.desk==='sala'?' selected':''}>Regia Sala</option></select></td><td><select data-k="bus" aria-label="Group">${seq(12).map(n=>`<option${g.bus==='Grp'+n?' selected':''}>Grp${n}</option>`).join('')}</select></td><td><input data-k="name" value="${esc(g.name)}" aria-label="Nome gruppo"></td><td><input data-k="ch" value="${esc(g.ch)}" aria-label="Canali"></td><td><input data-k="aux" value="${esc(g.aux)}" list="mixes" aria-label="Aux"></td><td><button class="x" data-del="g" aria-label="Elimina">✕</button></td></tr>`).join('')}
+$('tGrp').addEventListener('input',e=>{const el=e.target,tr=el.closest('tr');if(!tr||!el.dataset.k)return;S.grp[+tr.dataset.i][el.dataset.k]=el.value;refresh()});
+$('tGrp').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;S.grp.splice(+b.closest('tr').dataset.i,1);edGrp();refresh()});
+$('addGrp').onclick=()=>{S.grp.push({desk:'palco',bus:'Grp1',name:'',ch:'',aux:''});edGrp();refresh()};
+function all(){cfgIn();edDesk();edIn();edOut();edGrp();refresh()}
+
+[['sy',v=>S.sync=v],['mP',v=>S.mP=v],['mS',v=>S.mS=v],['dxC',v=>S.dx.c=+v],['dxD',v=>S.dx.d=v],['dxP',v=>S.dx.p=v],['lP',v=>S.link.p=v],['lS',v=>S.link.s=v],
+ ['lT',v=>{S.link.t=v;if(v==='dante'){S.link.p=S.link.s='I/O Port';if(S.dx.p==='I/O Port')S.dx.p='SLink';cfgIn()}}]]
+ .forEach(([id,f])=>$(id).addEventListener('change',e=>{f(e.target.value);edDesk();edIn();edOut();refresh()}));
+
+function bindEd(tblId,arr){
+  const t=$(tblId);
+  t.addEventListener('input',e=>{const el=e.target,tr=el.closest('tr');if(!tr||!el.dataset.k)return;const o=arr()[+tr.dataset.i],k=el.dataset.k;
+    o[k]=el.type==='checkbox'?el.checked:(el.type==='number'||k==='s'?Number(el.value):el.value);if(k==='name')tr.classList.toggle('blank',!String(el.value).trim());if(k==='dev'&&tblId==='tIn'){if(el.value.startsWith('tb'))o.s=1;if(el.value.startsWith('st')&&!(o.s>=1&&o.s<=6))o.s=1;edIn()}refresh()});
+  const redraw=()=>{tblId==='tIn'?edIn():edOut();refresh()};
+  const move=(from,to)=>{const a=arr();if(to<0||to>=a.length||from===to)return;const [it]=a.splice(from,1);a.splice(to,0,it);redraw()};
+  t.addEventListener('click',e=>{const m=e.target.closest('[data-mv]');if(m){const i=+m.closest('tr').dataset.i;move(i,i+Number(m.dataset.mv));const b=t.querySelector(`tr[data-i="${i+Number(m.dataset.mv)}"] [data-mv="${m.dataset.mv}"]`);if(b)b.focus();return}
+    const b=e.target.closest('[data-del]');if(!b)return;arr().splice(+b.closest('tr').dataset.i,1);redraw()});
+  let dragI=null;
+  t.addEventListener('pointerdown',e=>{const h=e.target.closest('.h');if(h)h.closest('tr').draggable=true});
+  t.addEventListener('dragstart',e=>{const tr=e.target.closest('tr');if(!tr||!tr.draggable){e.preventDefault();return}dragI=+tr.dataset.i;tr.classList.add('dragging');try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(dragI))}catch(_){}} );
+  t.addEventListener('dragover',e=>{if(dragI===null)return;e.preventDefault();const tr=e.target.closest('tbody tr');t.querySelectorAll('tr.over').forEach(x=>x.classList.remove('over'));if(tr)tr.classList.add('over')});
+  t.addEventListener('drop',e=>{if(dragI===null)return;e.preventDefault();const tr=e.target.closest('tbody tr');const to=tr?+tr.dataset.i:arr().length-1;const f=dragI;dragI=null;move(f,to);});
+  t.addEventListener('dragend',()=>{dragI=null;t.querySelectorAll('tr').forEach(x=>{x.draggable=false;x.classList.remove('over','dragging')})});
+}
+bindEd('tIn',()=>S.ch);bindEd('tOut',()=>S.outs);
+$('addIn').onclick=()=>{const used=new Set(allCh().map(c=>+c.n));const n=seq(48).find(i=>!used.has(i))||49;const last=S.ch[S.ch.length-1];S.ch.push({n,name:'',dev:last?last.dev:'locP',s:last?(+last.s||0)+1:1,palco:true,sala:true});edIn();refresh()};
+$('addOut').onclick=()=>{S.outs.push({name:'',from:'palco',mix:'',dev:'locP',s:''});edOut();refresh()};
+$('seqIn').onclick=()=>{const cnt={};[...S.ch].sort((a,b)=>a.n-b.n).forEach(c=>{if(c.dev.startsWith('tb')||c.dev.startsWith('st')||!String(c.name||'').trim())return;cnt[c.dev]=(cnt[c.dev]||0)+1;c.s=cnt[c.dev]});edIn();refresh()};
+
+
+const tabsB=['sqP','sqS','in','out','cfg','io'];
+tabsB.forEach(t=>$('t-'+t).onclick=()=>tabsB.forEach(x=>{$('t-'+x).setAttribute('aria-selected',x===t);$('p-'+x).hidden=x!==t}));
+
+function asText(){
+  const R=refresh();let s=`ROUTING ${S.mP} Regia Palco ↔ ${S.mS} Regia Sala\nDX168: ${S.dx.c} su ${DESK[S.dx.d]} porta ${S.dx.p} · Link: ${S.link.t==='dante'?'Dante':'SLink'} (${S.link.p} palco ↔ ${S.link.s} sala)\n`;
+  ['palco','sala'].forEach(d=>{const r=R[d],tb=S.tb[d],A=+S.bus[d].aux;s+=`\n=== ${model(d)} ${DESK[d].toUpperCase()} ===\nBUS CONFIG: ${A} Aux · ${12-A} Group\n`;
+    r.bus.forEach(b=>s+=`  ${b.key.padEnd(6)} ${b.nm}\n`);(r.groups||[]).forEach(g=>s+=`GRUPPO INTERNO ${g.key} "${g.name}" ← ch ${rng(g.mem)}${g.aux.length?' → '+g.aux.join(', '):''}\n`);
+    s+=`AUDIO SYNC: ${r.sync}${r.sync==='Internal'?' (master)':''}\nTALKBACK: tasto Talk → ${tb.to||'—'}${tb.x?` · Monitor Out Talkback → ${lport(d)} ${tb.ls} verso ${DESK[OTHER[d]]}`:''}\n${r.rx?`TALKBACK IN dalla ${DESK[r.rx.from]}: ${r.rx.t} ${r.rx.num}${r.rx.pafl?' · Ext In a PAFL On (cuffia)':''}${r.rx.mix?' · Mix Ext In: '+r.rx.mix:''}${r.rx.out?' · tie line → '+r.rx.out:''}\n`:''}CUFFIA: bus PAFL\nUSB: ${r.usb?'modalità USB-B, computer collegato':'non usata'}\nINPUT PATCH\n`;
+    r.inp.forEach(x=>s+=`  Ip ${String(x.n+(x.st?'/'+(x.n+1):'')).padStart(5)}  ${x.nm.padEnd(18)} ← ${x.src}   (${x.note})\n`);
+    s+='OUTPUT PATCH\n';r.out.filter(x=>!x.mon).forEach(x=>s+=`  ${String(x.mix).padEnd(8)} ${String(x.nm).padEnd(16)} → ${x.t} ${x.num}${x.note?'   ('+x.note+')':''}\n`);
+    s+='MONITOR OUT (fonico)\n';r.out.filter(x=>x.mon).forEach(x=>s+=`  ${x.mix} → ${x.t} ${x.num}\n`);
+    s+='TIE LINES\n';r.tie.forEach(x=>s+=`  ${x.ft} ${x.fn} → ${x.tt} ${x.tn}   ${x.what}\n`);if(!r.tie.length)s+='  —\n';
+    s+=`LIBERI\n  Canali Ip: ${rng(r.free)}\n`;Object.entries(r.freeIn).forEach(([k,v])=>s+=`  In  ${k}: ${typeof v[0]==='string'?v.join(', '):rng(v)}\n`);Object.entries(r.freeOut).forEach(([k,v])=>s+=`  Out ${k}: ${typeof v[0]==='string'?v.join(', '):rng(v)}\n`)});
+  return s;
+}
+const show=(t,m)=>{$('ta').value=t;$('msg').textContent=m||''};
+$('copyTxt').onclick=async()=>{const t=asText();show(t);try{await navigator.clipboard.writeText(t);$('msg').textContent='Copiato negli appunti.'}catch(e){$('ta').select();$('msg').textContent='Seleziona il testo qui sotto e copialo.'}};
+$('expJ').onclick=()=>show(JSON.stringify(S,null,1),'Copia questo JSON per salvare la configurazione.');
+$('impJ').onclick=()=>{try{const j=JSON.parse($('ta').value);if(!j.ch||!j.outs)throw 0;S=Object.assign(ex(),j);all();$('msg').textContent='Configurazione caricata.'}catch(e){$('msg').textContent='JSON non valido.'}};
+
+// ---- Eventi salvati ----
+const evMsg=t=>{$('evMsg').textContent=t||''};
+const slugify=n=>n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'evento';
+let col=null,evs=[],dl=null;
+$('evName').value=S.event||'';
+$('evName').addEventListener('input',e=>{S.event=e.target.value;if(window.RT_META)window.RT_META.nome=e.target.value;save()});
+const renderEv=()=>{const cur=$('evList').value;$('evList').innerHTML='<option value="">'+(evs.length?'— scegli —':'nessun evento salvato')+'</option>'+evs.map(e=>`<option value="${esc(e.id)}">${esc(e.name)} · ${esc(new Date(e.updated).toLocaleDateString('it-IT'))}</option>`).join('');if(evs.some(e=>e.id===cur))$('evList').value=cur};
+const loadState=j=>{if(!j||!Array.isArray(j.ch)||!Array.isArray(j.outs))throw new Error('formato');S=Object.assign(ex(),j);all();$('evName').value=S.event||''};
+const twoStep=(btn,label,fn)=>{if(btn.dataset.arm){delete btn.dataset.arm;btn.textContent=label;fn();return}btn.dataset.arm=1;btn.textContent='Conferma?';setTimeout(()=>{if(btn.dataset.arm){delete btn.dataset.arm;btn.textContent=label}},4000)};
+/* Il salvataggio è del gestionale (routing/shim.js): lo stato va e viene da qui. */
+window.RT_STATE=()=>S;
+window.RT_LOAD=j=>{loadState(j)};
+window.RT_APPLY=f=>{f(S);all();save()};   /* cambiare il routing da fuori: lo usano le prove */
+$('evSave').onclick=()=>{if(typeof RT_SAVE==='function')RT_SAVE(true)};
+$('evDl').onclick=()=>{const name=($('evName').value.trim()||'routing-sq');
+  const ok=typeof RT_DL==='function'&&RT_DL(slugify(name)+'.json',JSON.stringify(S,null,1));
+  evMsg(ok?'File pronto.':'Scaricamento non riuscito.')};
+$('chPlan').onclick=()=>{if(typeof RT_CH_PLAN==='function')RT_CH_PLAN()};   /* 5.16 - la channel list della pianta */
+$('evUpBtn').onclick=()=>$('evUp').click();
+$('evUp').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;
+  try{loadState(JSON.parse(await f.text()));save();evMsg('Caricato da file "'+f.name+'". Da salvare.')}catch(_){evMsg('File non valido.')}
+  e.target.value=''});
+$('reset').onclick=()=>twoStep($('reset'),'Ricarica esempio',()=>{const n=$('evName').value;S=ex();S.event=n;all();$('evName').value=n;save()});
+
+all();
+}
+</script>
+</body>
+</html>
